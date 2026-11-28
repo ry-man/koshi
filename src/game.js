@@ -3672,11 +3672,8 @@ function obstructionContact(x, y, dx, dy, radius, obstruction) {
   const contactTolerance = 1e-7;
   const initialGap = surface.gap - radius;
   if (initialGap < -contactTolerance) return 0;
-  // Keep the contact tolerance shared with sliding so previous hits permit departure.
-  if (initialGap <= contactTolerance) {
-    if (localDX * surface.nx + localDY * surface.ny >= -1e-9) return Infinity;
-    return 0;
-  }
+  // Departing the nearest face can still hit another face of a concave polygon.
+  if (initialGap <= contactTolerance && localDX * surface.nx + localDY * surface.ny < -1e-9) return 0;
   let contact = Infinity;
   // A swept circle first meets an offset edge or a radius-sized circle at a vertex.
   for (const { ax, ay, ex, ey, lengthSquared, nx, ny } of polygon.edges) {

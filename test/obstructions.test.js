@@ -699,6 +699,28 @@ test('polygon sweeps allow departure from contact and stop inward motion at rota
   }
 });
 
+test('Koshi cannot enter the opposite face of a V while sliding at its narrow tip', () => {
+  for (const rotation of [90, 270]) for (const [vx, vy] of [[-390, -150], [-840, -315]]) {
+    const game = arena(), obstruction = game.createObstruction({ x: 480, y: 300 },
+      placement('v', { width: 199.1111111111111, height: 369.77777777777777, rotation }));
+    game.obstructions.push(obstruction);
+    const sign = rotation === 90 ? 1 : -1;
+    Object.assign(game.cat, { x: 480 + sign * 38.9174845, y: 300 + sign * .0000005,
+      vx: sign * vx, vy: sign * vy });
+    for (let frame = 0; frame < 60; frame++) {
+      game.update(1 / 120);
+      assert.equal(game.state, 'playing', `rotation ${rotation}, frame ${frame}`);
+      assert.equal(game.hearts, 3);
+      assert.ok(gap(game.cat, obstruction) >= -1e-5, `rotation ${rotation}, frame ${frame}`);
+    }
+    game.cat.vx = sign * 180;
+    game.cat.vy = 0;
+    const start = game.cat.x;
+    game.update(.1);
+    assert.ok(sign * (game.cat.x - start) > 10, 'Koshi can leave the V');
+  }
+});
+
 test('rectangles slide along faces, collide with rounded actor corners and separate initial overlaps', () => {
   for (const shape of shapes.filter(shape => shape === 'rectangle')) {
     const game = arena(), obstruction = game.createObstruction({ x: 480, y: 300 }, placement(shape));
