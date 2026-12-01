@@ -6,7 +6,7 @@ const { catBlockObjective } = globalThis.KoshiGame;
 const { INFO_GRAPHICS } = globalThis.KoshiGame;
 const { isBossType } = globalThis.KoshiGame;
 const { SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS } = globalThis.KoshiGame;
-const { decorateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, spawnSymbol, spawnColor, drawCatCircle, drawBumper, drawSoccerBall, drawItemCase, drawObstruction, FENCE, TERRAIN_COLORS, terrainPathData } = globalThis.KoshiBrickVisuals;
+const { decorateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, spawnSymbol, spawnColor, drawCatCircle, drawBumper, drawSoccerBall, drawItemCase, drawObstruction, drawTerrain, FENCE, TERRAIN_COLORS, terrainPathData } = globalThis.KoshiBrickVisuals;
 const $ = selector => document.querySelector(selector);
 const carriedItem = event => event.carriesItem ?? (event.carriesCatBlock ? 'cat-block' : event.carriesKey ? 'key' : '');
 const board = $('#editor-board');
@@ -257,6 +257,12 @@ function picture(value, control) {
     svg.setAttribute('viewBox', '-28 -18 56 36'); svg.setAttribute('aria-hidden', 'true');
     path.setAttribute('d', 'M-22 8 L-12 -12 L5 -8 L22 4 L12 13 L-5 10 Z');
     path.setAttribute('fill', '#63bde0'); path.setAttribute('stroke', '#e3f7ff'); svg.append(path); image.append(svg);
+  } else if (item?.kind === 'terrain' && TERRAIN_COLORS[item.type]) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 96; canvas.setAttribute('aria-hidden', 'true');
+    drawTerrain(canvas.getContext('2d'), { type: item.type,
+      path: { nodes: [{ x: 6, y: 6 }, { x: 122, y: 6 }, { x: 122, y: 90 }, { x: 6, y: 90 }] } });
+    image.append(canvas);
   } else if (item?.kind === 'object' && OBJECTS[item.type]?.soccer) {
     const canvas = document.createElement('canvas'), object = OBJECTS[item.type];
     canvas.width = 64; canvas.height = 64; canvas.setAttribute('aria-hidden', 'true');

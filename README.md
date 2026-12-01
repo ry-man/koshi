@@ -439,6 +439,9 @@ component artwork. Each page has a title, explanation, and up to six graphics.
 The component list includes blue (Slow), green (Normal), and red (Fast)
 **Steering Bricks**, plus separate colors of slime, bubbles, and each paintbrush
 type. Select multiple variants to show them together on a page.
+Ice, water, and lava terrain regions are also selectable (`terrain:ice`,
+`terrain:water`, `terrain:lava`); they display the same artwork as the guide's
+Terrain chapter, with water and lava animating while the dialog is open.
 Steering-brick captions break after "Brick" so each color's cooldown details
 start on the second line. The focused page heading has no browser-default outline;
 navigation buttons retain their keyboard focus indicators.

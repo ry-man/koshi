@@ -350,6 +350,9 @@ const INFO_GRAPHICS = {
     .map(id => [`brick:${id}`, `${id} brick`])),
   ...Object.fromEntries(['cinder', 'goal', 'portal', 'toggle', 'power', 'spawner', 'turret', 'hazard', 'boost', 'barrier', 'boom-helmet']
     .map(id => [`special:${id}`, id.replaceAll('-', ' ')])),
+  'terrain:ice': 'Ice Terrain',
+  'terrain:water': 'Water Terrain',
+  'terrain:lava': 'Lava Terrain',
 };
 
 function validateLevelInfo(value) {

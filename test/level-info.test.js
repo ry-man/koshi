@@ -390,6 +390,62 @@ test('destructible and keydoor obstruction graphics are selectable and render ba
   assert.deepEqual(editorCalls, [['editor-2d', 'obstruction-circle', true, false], ['editor-2d', 'obstruction-circle', false, true]]);
 });
 
+test('terrain regions are selectable graphics with guide artwork that animates in the open dialog', () => {
+  const ids = ['terrain:ice', 'terrain:water', 'terrain:lava'];
+  assert.deepEqual(ids.map(id => INFO_GRAPHICS[id]), ['Ice Terrain', 'Water Terrain', 'Lava Terrain']);
+  const level = validateCustomLevel({ ...blank(), levelInfo: { pages: [{ title: 'Terrain', text: 'Watch your step.', graphics: ids }] } });
+  assert.deepEqual(level.levelInfo.pages[0].graphics, ids);
+  const guideCalls = [];
+  const canvas = () => ({ dataset: {}, attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
+    getContext: () => ({ setTransform() {}, clearRect() {} }) });
+  const guideContext = vm.createContext({
+    document: { createElement: canvas },
+    KoshiBrickVisuals: { drawTerrain: (ctx, terrain, time) => guideCalls.push([terrain.type, time]) },
+  });
+  vm.runInContext(source.slice(source.indexOf('function guidePicture('), source.indexOf('\nfunction showGuideChapter(')), guideContext);
+  for (const id of ids) {
+    const image = guideContext.guidePicture(id, INFO_GRAPHICS[id]);
+    assert.equal(image.className, 'guide-picture guide-terrain-picture');
+    assert.equal(image.dataset.terrain, id.split(':')[1]);
+    assert.equal(image.attributes['aria-label'], INFO_GRAPHICS[id], 'the label does not repeat the word terrain');
+  }
+  assert.deepEqual(guideCalls, [['ice', 0], ['water', 0], ['lava', 0]]);
+  guideCalls.length = 0;
+  const queried = [];
+  guideContext.guide = { open: false };
+  guideContext.levelInfoDialog = { open: true };
+  guideContext.document.querySelectorAll = selector => {
+    queried.push(selector);
+    return ['water', 'ice', 'lava'].map(terrain => { const image = canvas(); image.dataset.terrain = terrain; return image; });
+  };
+  guideContext.animateGuideTerrains(2000);
+  assert.deepEqual(queried, ['#level-info-graphics .guide-terrain-picture']);
+  assert.deepEqual(guideCalls, [['water', 2], ['lava', 2]], 'water and lava animate while static ice is skipped');
+  guideCalls.length = 0;
+  guideContext.guide.open = true;
+  guideContext.animateGuideTerrains(4000);
+  assert.equal(queried[1], '#guide-content .guide-terrain-picture, #level-info-graphics .guide-terrain-picture');
+  guideCalls.length = 0;
+  guideContext.guide.open = false;
+  guideContext.levelInfoDialog.open = false;
+  guideContext.animateGuideTerrains(6000);
+  assert.deepEqual(guideCalls, [], 'closed dialogs suspend terrain animation');
+  const editorCalls = [];
+  const node = () => ({ children: [], append(...children) { this.children.push(...children); }, setAttribute() {}, getContext: () => 'editor-2d' });
+  const editorContext = vm.createContext({
+    document: { createElement: node },
+    TERRAIN_COLORS: require('../src/brick-visuals.js').TERRAIN_COLORS,
+    drawTerrain: (target, terrain) => editorCalls.push([target, terrain.type, terrain.path.nodes.length]),
+  });
+  vm.runInContext(editorSource.slice(editorSource.indexOf('function picture('), editorSource.indexOf('\nfunction ', editorSource.indexOf('function picture(') + 1)), editorContext);
+  for (const id of ids) {
+    const image = editorContext.picture(id, 'brick-spawn-item');
+    assert.equal(image.children.length, 1);
+  }
+  assert.deepEqual(editorCalls, [['editor-2d', 'ice', 4], ['editor-2d', 'water', 4], ['editor-2d', 'lava', 4]]);
+});
+
 test('editor applies validated information, removes it when disabled, and blocks invalid or read-only writes', () => {
   const handlers = new Map();
   const nodes = new Map();

@@ -620,7 +620,7 @@ test('guide terrain previews use game artwork and animate only while the guide i
     querySelectorAll() { return images; },
   };
   const guide = { open: false };
-  const context = vm.createContext({ document, guide, KoshiBrickVisuals: {
+  const context = vm.createContext({ document, guide, levelInfoDialog: { open: false }, KoshiBrickVisuals: {
     drawTerrain(_context, terrain, time) { calls.push({ type: terrain.type, nodes: terrain.path.nodes, time }); },
   } });
   vm.runInContext(source, context);

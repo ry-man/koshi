@@ -1850,7 +1850,8 @@ function guidePicture(picture, title, fillBrick = false) {
     image.className = 'guide-picture guide-terrain-picture';
     image.width = 440; image.height = 220;
     image.dataset.terrain = picture.split(':')[1];
-    image.setAttribute('role', 'img'); image.setAttribute('aria-label', `${title} terrain`);
+    image.setAttribute('role', 'img');
+    image.setAttribute('aria-label', /terrain/i.test(title) ? title : `${title} terrain`);
     drawGuideTerrain(image, 0);
     return image;
   }
@@ -1997,8 +1998,10 @@ function drawGuideTerrain(image, time) {
 }
 
 function animateGuideTerrains(timestamp) {
-  if (!guide.open) return;
-  for (const image of document.querySelectorAll('#guide-content .guide-terrain-picture')) {
+  const containers = [guide.open ? '#guide-content' : null, levelInfoDialog.open ? '#level-info-graphics' : null]
+    .filter(Boolean);
+  if (!containers.length) return;
+  for (const image of document.querySelectorAll(containers.map(root => `${root} .guide-terrain-picture`).join(', '))) {
     if (image.dataset.terrain !== 'ice') drawGuideTerrain(image, timestamp / 1000);
   }
 }
