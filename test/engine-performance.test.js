@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, OBJECTS, obstructionGeometry, obstructionVertices, brickContact } = require('../src/game.js');
+const { Game, OBJECTS, obstructionGeometry, obstructionVertices, brickContact, seamSealedParts } = require('../src/game.js');
 
 function arena(scroll = true, portrait = false) {
   const game = new Game(() => .5, { portrait, customLevel: {
@@ -350,18 +350,22 @@ test('scrolling swept brick broad phase preserves all exact contacts and candida
     const x = random() * game.width, y = random() * game.height;
     const dx = (random() - .5) * 400, dy = (random() - .5) * 400, radius = 8 + random() * 40;
     const candidates = game.collisionCandidates(parts, x, y, dx, dy, radius);
-    assert.ok(candidates.length < parts.length);
-    assert.deepEqual(candidates, parts.filter(part => candidates.includes(part)));
-    const contacts = parts.filter(part => brickContact(x, y, dx, dy, radius, part) <= 1);
+    const sealed = seamSealedParts(parts, radius);
+    assert.ok(candidates.length < sealed.length);
+    assert.deepEqual(candidates, sealed.filter(part => candidates.includes(part)));
+    const contacts = sealed.filter(part => brickContact(x, y, dx, dy, radius, part) <= 1);
     assert.ok(contacts.every(part => candidates.includes(part)), `sweep ${i} excludes no contact`);
   }
   const nonScrolling = arena(false), original = nonScrolling.brickParts();
-  assert.equal(nonScrolling.collisionCandidates(original, 480, 300, 10, 10, 21), original);
+  const sealed = nonScrolling.collisionCandidates(original, 480, 300, 10, 10, 21);
+  assert.ok(original.every(part => sealed.includes(part)));
+  assert.equal(nonScrolling.collisionCandidates(original, 100, 200, -30, 5, 21), sealed,
+    'non-scrolling games reuse cached seam-sealed parts without filtering');
 });
 
 test('scrolling cat, ram, ball and bomb collisions match unfiltered simulation', () => {
   const optimized = arena(), reference = arena();
-  reference.collisionCandidates = parts => parts;
+  reference.collisionCandidates = (parts, x, y, dx, dy, radius) => seamSealedParts(parts, radius);
   for (const game of [optimized, reference]) {
     game.invulnerableUntil = Infinity;
     Object.assign(game.cat, { x: 400, y: 120, vx: 200, vy: -200 });

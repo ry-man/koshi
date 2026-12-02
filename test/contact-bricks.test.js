@@ -102,7 +102,7 @@ test('slime colors validate, round-trip independently of cooldown kind, and lega
       assert.throws(() => validateCustomLevel({ ...level, brickTypes: [{ ...entry, slimeColor: invalid }] }), TypeError);
     }
   }
-  const game = setup('slimed'), brick = game.bricks[0];
+  const game = setup('slimed', {}, 4), brick = game.bricks[4];
   approach(game, brick);
   game.update(.1);
   assert.ok(Math.abs(game.stuckUntil - (3 + 10 / SPEED)) < 1e-8);
@@ -345,7 +345,9 @@ test('white spike geometry and collision agree on every edge in both layouts', (
   for (const options of [{}, { portrait: true, scale: .31 }]) {
     const base = new Game(() => .99, options);
     for (const edge of ['top', 'bottom', 'left', 'right']) {
-      const id = [...brickRegions(base.bricks, base.width, base.height)].find(([, region]) => region.edge === edge)[0];
+      // Mid-edge bricks keep the approach lanes clear of the sealed wall-junction seams.
+      const regions = [...brickRegions(base.bricks, base.width, base.height)].filter(([, region]) => region.edge === edge);
+      const id = regions[Math.floor(regions.length / 2)][0];
       const game = setup('spikes', options, id), brick = game.bricks[id];
       const geometry = brickSpikes([brick], game.width, game.height);
       assert.ok(geometry.triangles.length >= 3);

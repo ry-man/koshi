@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { Game, LEVELS, COOLDOWNS, FOODS, OBJECTS, SCHEDULE, SPEED, brickContact } = require('../src/game.js');
+const { Game, LEVELS, COOLDOWNS, FOODS, OBJECTS, SCHEDULE, SPEED, brickContact, seamSealedParts } = require('../src/game.js');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -992,6 +992,50 @@ test('collision sweep catches walls, rounded corners, and ignores travel away', 
   const corner = brickContact(50, 50, 100, 100, 10, brick);
   assert.ok(Math.abs(corner - (50 - 10 / Math.sqrt(2)) / 100) < 1e-8);
   assert.equal(brickContact(50, 50, 0, 0, 10, brick), Infinity);
+});
+
+test('tangential corner grazes do not stop sliding along a flush wall face', () => {
+  const brick = { x: 100, y: 100, w: 50, h: 20 };
+  // Resting exactly against the right face, moving parallel past both corners.
+  assert.equal(brickContact(160, 150, 0, -100, 10, brick), Infinity);
+  // A pass that genuinely clips the corner still blocks.
+  assert.ok(brickContact(159.5, 150, 0, -100, 10, brick) <= 1);
+});
+
+test('gaps narrower than a mover seal into solid seams between facing brick edges', () => {
+  const parts = [{ id: 0, x: 0, y: 0, w: 45, h: 100 }, { id: 1, x: 0, y: 108, w: 45, h: 100 }];
+  const sealed = seamSealedParts(parts, 21);
+  assert.equal(sealed.length, 3);
+  const filler = sealed[2];
+  assert.deepEqual([filler.x, filler.y, filler.w, filler.h], [0, 100, 45, 8]);
+  assert.deepEqual(filler.seam, [parts[0], parts[1]]);
+  assert.equal(seamSealedParts(parts, 21), sealed, 'sealed parts are cached per radius');
+  assert.equal(seamSealedParts(parts, 4), parts, 'a diameter-8 mover fits through the 8px gap');
+});
+
+test('Koshi pressed into a wall seam rests flush and slides straight along the wall', () => {
+  const game = playing();
+  const cat = game.cat;
+  let seam = null;
+  for (const a of game.bricks) {
+    for (const b of game.bricks) {
+      const gap = b.y - (a.y + a.h);
+      if (a.x === b.x && a.w === b.w && a.h > a.w && a.x + a.w < game.width / 2
+        && gap > 0 && gap < cat.radius) seam = { a, b, gap };
+    }
+  }
+  assert.ok(seam, 'the standard walls include a vertical seam');
+  const face = seam.a.x + seam.a.w;
+  Object.assign(cat, { x: face + cat.radius + 30, y: seam.b.y - seam.gap / 2, vx: -SPEED, vy: 0 });
+  game.update(.2);
+  assert.ok(cat.x >= face + cat.radius - 1e-6, 'Koshi does not wedge into the seam past the wall plane');
+  assert.ok(cat.x <= face + cat.radius + 1e-6, 'Koshi reaches the wall at the seam');
+  assert.equal(cat.vx, 0);
+  Object.assign(cat, { x: face + cat.radius, vx: 0, vy: -SPEED });
+  const startY = cat.y;
+  game.update(.1);
+  assert.ok(Math.abs(cat.y - (startY - SPEED * .1)) < 1e-6,
+    'moving straight along the wall is not blocked by the seam corners');
 });
 
 test('the full schedule spawns at prescribed times with exact types and expiry', () => {

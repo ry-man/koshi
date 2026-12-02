@@ -3462,7 +3462,9 @@ function brickContact(x, y, dx, dy, radius, brick) {
       const b = 2 * (ox * dx + oy * dy);
       const c = ox * ox + oy * oy - radius * radius;
       const discriminant = b * b - 4 * a * c;
-      if (discriminant < 0 || b >= 0) continue;
+      // Tangential grazes (penetration under a thousandth of a pixel) must not
+      // stop movement sliding along a face flush with the corner.
+      if (discriminant <= 8 * a * radius * 1e-3 || b >= 0) continue;
       const t = (-b - Math.sqrt(discriminant)) / (2 * a);
       if (t >= -1e-9 && t <= 1 && (x + dx * t - cx) * sx >= -1e-9 && (y + dy * t - cy) * sy >= -1e-9) {
         hits.push(Math.max(0, t));
@@ -3477,6 +3479,46 @@ function circleTouchesBrick(x, y, radius, brick) {
   const closestX = Math.max(body.x, Math.min(body.x + body.w, x));
   const closestY = Math.max(body.y, Math.min(body.y + body.h, y));
   return Math.hypot(x - closestX, y - closestY) <= radius + 1e-6;
+}
+
+// Facing brick edges whose gap is too narrow for a mover form a sealed seam: the
+// mover collides with the gap as solid wall instead of wedging onto the corners.
+const seamSealedCache = new WeakMap();
+function seamSealedParts(parts, radius) {
+  let byRadius = seamSealedCache.get(parts);
+  if (!byRadius) seamSealedCache.set(parts, byRadius = new Map());
+  const cached = byRadius.get(radius);
+  if (cached) return cached;
+  const fillers = [];
+  for (const a of parts) {
+    if (a.id == null) continue;
+    for (const b of parts) {
+      if (b === a || b.id == null) continue;
+      const gapY = b.y - (a.y + a.h);
+      if (gapY > 0 && gapY < radius * 2) {
+        const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w);
+        if (right > left) fillers.push({ id: null, x: left, y: a.y + a.h, w: right - left, h: gapY, seam: [a, b] });
+      }
+      const gapX = b.x - (a.x + a.w);
+      if (gapX > 0 && gapX < radius * 2) {
+        const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
+        if (bottom > top) fillers.push({ id: null, x: a.x + a.w, y: top, w: gapX, h: bottom - top, seam: [a, b] });
+      }
+    }
+  }
+  const sealed = fillers.length ? parts.concat(fillers) : parts;
+  byRadius.set(radius, sealed);
+  return sealed;
+}
+
+function seamContactParts(filler, x, y) {
+  const distances = filler.seam.map(part => {
+    const body = part.collisionBody ?? part;
+    return Math.hypot(x - Math.max(body.x, Math.min(body.x + body.w, x)),
+      y - Math.max(body.y, Math.min(body.y + body.h, y)));
+  });
+  const nearest = Math.min(...distances);
+  return filler.seam.filter((part, i) => distances[i] <= nearest + 1e-6);
 }
 
 function distanceToSegment(px, py, x, y, endX, endY) {
@@ -4251,6 +4293,7 @@ class Game {
     const parts = this.brickParts(), spikes = this.spikeParts(parts);
     if (this.obstructions.length) return this.obstructionTrajectory(parts, spikes);
     const distance = Math.hypot(this.width, this.height) * 2;
+    const sealed = seamSealedParts(parts, radius);
     const cast = (x, y, vx, vy) => {
       const length = Math.hypot(vx, vy);
       const dx = vx / length * distance, dy = vy / length * distance;
@@ -4264,7 +4307,7 @@ class Game {
           dy > 0 ? (camera.y + camera.height - y) / dy : dy < 0 ? (camera.y - y) / dy : Infinity);
       }
       let contacts = [], bumpers = [];
-      for (const part of parts) {
+      for (const part of sealed) {
         const t = brickContact(x, y, dx, dy, radius, part);
         if (t < contact - 1e-9) { contact = t; contacts = [part]; }
         else if (t <= contact + 1e-9) contacts.push(part);
@@ -4279,7 +4322,9 @@ class Game {
         if (t < contact - 1e-9) { contact = t; contacts = []; bumpers = [bumper]; }
         else if (t <= contact + 1e-9) bumpers.push(bumper);
       }
-      return { x: x + dx * contact, y: y + dy * contact, contacts, bumpers };
+      const endX = x + dx * contact, endY = y + dy * contact;
+      contacts = contacts.flatMap(part => part.seam ? seamContactParts(part, endX, endY) : [part]);
+      return { x: endX, y: endY, contacts, bumpers };
     };
     const hit = cast(x, y, vx, vy);
     const points = [[x, y], [hit.x, hit.y]];
@@ -4309,6 +4354,7 @@ class Game {
 
   obstructionTrajectory(parts, spikes) {
     const actor = { ...this.cat }, points = [[actor.x, actor.y]];
+    const sealedParts = seamSealedParts(parts, actor.radius);
     const maxDistance = Math.hypot(this.width, this.height) * 2;
     const visited = new Set();
     // Conservative bounding boxes let each substep skip unreachable obstructions.
@@ -4384,7 +4430,7 @@ class Game {
       const right = Math.max(old.x, actor.x) + actor.radius + 1e-7;
       const top = Math.min(old.y, actor.y) - actor.radius - 1e-7;
       const bottom = Math.max(old.y, actor.y) + actor.radius + 1e-7;
-      for (const part of parts) {
+      for (const part of sealedParts) {
         const body = part.collisionBody ?? part;
         if (body.x > right || body.x + body.w < left || body.y > bottom || body.y + body.h < top) continue;
         const time = brickContact(old.x, old.y, dx, dy, actor.radius, part);
@@ -4402,6 +4448,7 @@ class Game {
         else if (time <= contact + 1e-9 && time <= 1) bumpers.push(bumper);
       }
       actor.x = old.x + dx * contact; actor.y = old.y + dy * contact;
+      contacts = contacts.flatMap(part => part.seam ? seamContactParts(part, actor.x, actor.y) : [part]);
       const door = (jump ? [] : this.keydoorContacts(actor, old.x, old.y, candidates))
         .find(({ obstruction }) => this.keys >= obstruction.keysRequired);
       if (door) {
@@ -5209,11 +5256,12 @@ class Game {
   }
 
   collisionCandidates(parts, x, y, dx, dy, radius) {
-    if (!this.level.autoscroll) return parts;
+    const sealed = seamSealedParts(parts, radius);
+    if (!this.level.autoscroll) return sealed;
     const margin = radius + 1e-6;
     const left = Math.min(x, x + dx) - margin, right = Math.max(x, x + dx) + margin;
     const top = Math.min(y, y + dy) - margin, bottom = Math.max(y, y + dy) + margin;
-    return parts.filter(part => part.x <= right && part.x + part.w >= left
+    return sealed.filter(part => part.x <= right && part.x + part.w >= left
       && part.y <= bottom && part.y + part.h >= top);
   }
 
@@ -10466,7 +10514,7 @@ class Game {
           // The center follows the union's radius-expanded rim, including corner clearance.
           continue;
         }
-        const effectiveSpikes = this.sawStartedAt === null && (stampAvailable && !this.bricks[brick.id].portal
+        const effectiveSpikes = this.sawStartedAt === null && !brick.seam && (stampAvailable && !this.bricks[brick.id].portal
           ? this.dittoSource.spikes : this.bricks[brick.id].spikes);
         const body = effectiveSpikes ? spikeBrickBody(brick, this.width, this.height) : brick;
         const t = brickContact(cat.x, cat.y, dx, dy, cat.radius, { ...brick, collisionBody: body });
@@ -10568,6 +10616,8 @@ class Game {
       collectingSaw = false; terrainHit = null;
     }
     const endX = cat.x + dx * contact, endY = cat.y + dy * contact;
+    // A sealed seam contact belongs to the nearest brick beside the gap.
+    contacts = contacts.flatMap(part => part.seam ? seamContactParts(part, endX, endY) : [part]);
     if (this.pendingMove) {
       const { target, dart } = this.pendingMove;
       if (this.target !== target || (dart && this.ropeDart !== dart)) this.pendingMove = null;
@@ -10813,7 +10863,7 @@ class Game {
 }
 
 // Classic scripts work over file:// as well as HTTP; Node uses the same engine.
-const api = { Game, Cutscene, cameraAt, boardDimensions, CHARACTERS, SCENE_THEMES, SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS, validateCutscene, INFO_GRAPHICS, validateLevelInfo, levelObjective, WIDTH, HEIGHT, DURATION, GOAL, SPEED, CONVEYOR_SPEED, SPAWN_SPACING, SOCCER_FRICTION, COW_SPEED, COW_EAT_DURATION, SHARPSHOOTER_BOW, OBSTRUCTION_RADIUS, OBSTRUCTION_PATTERNS, OBSTRUCTION_PRESETS, OBSTRUCTION_SIZES, obstructionGeometry, obstructionPresetGeometry, obstructionVertices, obstructionSurface, obstructionSpikes, COOLDOWNS, SLIMES, SHIELDS, CAT_SHIELDS, FOODS, ITEMS, CAT_BLOCK_MESSAGES, CAT_BLOCK_TRIGGERS, CAT_BRICK_TYPES, catBlockDescription, catBlockObjective, OBJECTS, SCHEDULE, LEVEL_DATA, LEVELS, SWORDS, HAMMERS, AXES, WEAPONS, PORTALS, CONTACT_SURFACES, brickEnabled, goalTiles, portalPairIssues, makeBricks, matchingBricks, brickContact, validateCustomLevel, snapWheel, turretGeometry, middleBrickInGroup, brickPerimeter, brickRegions, brickEditRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor };
+const api = { Game, Cutscene, cameraAt, boardDimensions, CHARACTERS, SCENE_THEMES, SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS, validateCutscene, INFO_GRAPHICS, validateLevelInfo, levelObjective, WIDTH, HEIGHT, DURATION, GOAL, SPEED, CONVEYOR_SPEED, SPAWN_SPACING, SOCCER_FRICTION, COW_SPEED, COW_EAT_DURATION, SHARPSHOOTER_BOW, OBSTRUCTION_RADIUS, OBSTRUCTION_PATTERNS, OBSTRUCTION_PRESETS, OBSTRUCTION_SIZES, obstructionGeometry, obstructionPresetGeometry, obstructionVertices, obstructionSurface, obstructionSpikes, COOLDOWNS, SLIMES, SHIELDS, CAT_SHIELDS, FOODS, ITEMS, CAT_BLOCK_MESSAGES, CAT_BLOCK_TRIGGERS, CAT_BRICK_TYPES, catBlockDescription, catBlockObjective, OBJECTS, SCHEDULE, LEVEL_DATA, LEVELS, SWORDS, HAMMERS, AXES, WEAPONS, PORTALS, CONTACT_SURFACES, brickEnabled, goalTiles, portalPairIssues, makeBricks, matchingBricks, brickContact, seamSealedParts, validateCustomLevel, snapWheel, turretGeometry, middleBrickInGroup, brickPerimeter, brickRegions, brickEditRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor };
 api.HAZARDS = HAZARDS;
 api.CAT_LADY_POINTER = CAT_LADY_POINTER;
 api.ROPE_DARTS = ROPE_DARTS;

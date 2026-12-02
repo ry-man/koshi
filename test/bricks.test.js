@@ -388,7 +388,8 @@ test('Crumblers decrement only successful selections, stay solid at zero, and re
   game.update(3);
   assert.equal(aim(game, brick), false);
   game.cat.x = brick.x - game.cat.radius - 10;
-  game.cat.y = brick.y + brick.h / 2;
+  // Approach clear of the adjacent wall corners and their sealed seams.
+  game.cat.y = brick.y + brick.h / 2 + 20;
   aim(game, game.bricks[2]);
   // Travel into the exhausted brick to verify it remains a wall.
   game.cat.vx = 420; game.cat.vy = 0;
