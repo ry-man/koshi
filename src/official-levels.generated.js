@@ -31113,6 +31113,644 @@ const levels = [
   },
   {
     "worldId": "2",
+    "number": "10",
+    "id": "official-2-10",
+    "level": {
+      "version": 1,
+      "id": "Pussycat Plunge",
+      "duration": 120,
+      "goal": 0,
+      "heartCost": 20,
+      "brickSet": 1,
+      "events": [
+        {
+          "time": 3,
+          "kind": "enemy",
+          "type": "robo-crab",
+          "x": 0.5935753332104907,
+          "y": 0.4982760538316094,
+          "shield": "red",
+          "crabDirection": "vertical"
+        },
+        {
+          "time": 3,
+          "kind": "enemy",
+          "type": "robo-crab",
+          "x": 0.3989926908666544,
+          "y": 0.4982760538316094,
+          "shield": "red",
+          "crabDirection": "vertical"
+        },
+        {
+          "time": 5,
+          "kind": "enemy",
+          "type": "wheel",
+          "x": 0.5051286775996561,
+          "y": 0,
+          "shield": "red"
+        },
+        {
+          "time": 5,
+          "kind": "enemy",
+          "type": "wheel",
+          "x": 0.5051286775996561,
+          "y": 1,
+          "shield": "red"
+        },
+        {
+          "time": 10,
+          "kind": "food",
+          "type": "P",
+          "x": 0.8412259689208279,
+          "y": 0.017795573351128906,
+          "group": {
+            "shape": "line",
+            "count": 5,
+            "angle": 0
+          },
+          "lifetime": 12
+        },
+        {
+          "time": 15,
+          "kind": "food",
+          "type": "P",
+          "x": 0.15134205515631718,
+          "y": 0.9787565343120899,
+          "group": {
+            "shape": "line",
+            "count": 5,
+            "angle": 0
+          },
+          "lifetime": 12
+        },
+        {
+          "time": 25,
+          "kind": "weapon",
+          "type": "hammer-silver",
+          "x": 0.9827406178981635,
+          "y": 0.11389166944722501
+        },
+        {
+          "time": 45,
+          "kind": "enemy",
+          "type": "robo-trash-bin",
+          "x": 0.08430071862907684,
+          "y": 0.11561561561561556,
+          "shield": "green"
+        },
+        {
+          "time": 45,
+          "kind": "enemy",
+          "type": "robo-trash-bin",
+          "x": 0.9156992813709232,
+          "y": 0.8843843843843844,
+          "shield": "green"
+        },
+        {
+          "time": 30,
+          "kind": "enemy",
+          "type": "robo-crab",
+          "x": 0.5,
+          "y": 0.2437437437437437,
+          "shield": "red",
+          "crabDirection": "horizontal",
+          "carriesItem": "key"
+        },
+        {
+          "time": 30,
+          "kind": "enemy",
+          "type": "robo-crab",
+          "x": 0.5,
+          "y": 0.7562562562562563,
+          "shield": "red",
+          "crabDirection": "horizontal",
+          "carriesItem": "key"
+        },
+        {
+          "time": 0,
+          "kind": "item",
+          "type": "treasure-chest",
+          "x": 0.009827406178981635,
+          "y": 0.017795573351128906,
+          "keysRequired": 2
+        },
+        {
+          "time": 45,
+          "kind": "weapon",
+          "type": "hammer-silver",
+          "x": 0.23978871076715189,
+          "y": 0.6264041819597375
+        },
+        {
+          "time": 35,
+          "kind": "food",
+          "type": "B",
+          "x": 0.8412259689208279,
+          "y": 0.7865643421198977,
+          "group": {
+            "shape": "circle",
+            "count": 5,
+            "size": 0.25
+          },
+          "lifetime": 12
+        },
+        {
+          "time": 55,
+          "kind": "food",
+          "type": "B",
+          "x": 0.4874393464774891,
+          "y": 0.4982760538316094,
+          "group": {
+            "shape": "circle",
+            "count": 5,
+            "size": 0.25
+          },
+          "lifetime": 7
+        },
+        {
+          "time": 55,
+          "kind": "item",
+          "type": "battery",
+          "x": 0.7881579755543271,
+          "y": 0.3060838616394172,
+          "group": {
+            "shape": "line",
+            "count": 3,
+            "size": 0.25,
+            "angle": 45
+          }
+        },
+        {
+          "time": 70,
+          "kind": "enemy",
+          "type": "ram",
+          "x": 0.25747804188931883,
+          "y": 0.27405182960738517,
+          "group": {
+            "shape": "line",
+            "count": 3,
+            "size": 0.5,
+            "angle": 135
+          },
+          "shield": null
+        },
+        {
+          "time": 75,
+          "kind": "weapon",
+          "type": "hammer-silver",
+          "x": 0.7881579755543271,
+          "y": 0.3060838616394172
+        },
+        {
+          "time": 90,
+          "kind": "enemy",
+          "type": "robo-crab",
+          "random": true,
+          "randomCount": 2,
+          "shield": null
+        },
+        {
+          "time": 75,
+          "kind": "food",
+          "type": "B",
+          "x": 0.16903138627848413,
+          "y": 0.2099877655433211,
+          "group": {
+            "shape": "circle",
+            "count": 5,
+            "size": 0.25
+          },
+          "lifetime": 7
+        }
+      ],
+      "terrains": [
+        {
+          "id": "terrain-1",
+          "type": "water",
+          "nodes": [
+            {
+              "x": 0.9296726245316627,
+              "y": 0.08185963741519298
+            },
+            {
+              "x": 0.9296726245316627,
+              "y": 0.4342119897675453
+            },
+            {
+              "x": 0.7174006510656593,
+              "y": 0.08185963741519298
+            }
+          ]
+        },
+        {
+          "id": "terrain-2",
+          "type": "water",
+          "nodes": [
+            {
+              "x": 0.09827406178981635,
+              "y": 0.8826604382159938
+            },
+            {
+              "x": 0.09827406178981635,
+              "y": 0.5303080858636414
+            },
+            {
+              "x": 0.3282353663779866,
+              "y": 0.8826604382159938
+            }
+          ]
+        }
+      ],
+      "bossLevel": false,
+      "killGoal": 20,
+      "survive": false,
+      "catBlock": {
+        "description": "To earn Cat Block: Collect enough keys to open the treasure chest containing it.",
+        "messages": {
+          "item": "Koshi found the Cat Block!",
+          "enemy": "Koshi found a Cat Block carried by an enemy!",
+          "chest": "Koshi opened the treasure chest and found the Cat Block!",
+          "achievement": "Koshi earned the Cat Block!"
+        },
+        "trigger": {
+          "type": "chest"
+        }
+      },
+      "cutscene": {
+        "theme": "catnip-beach",
+        "lines": [
+          {
+            "speaker": "boss",
+            "text": "My database informs me that cats do not like water. For this reason, I have scattered some evil pools of water around the beach!",
+            "actors": [
+              {
+                "character": "koshi",
+                "x": 0.28,
+                "y": 0.65
+              },
+              {
+                "character": "boss",
+                "x": 0.9,
+                "y": 0.65
+              },
+              {
+                "character": "ram",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "koshi",
+            "text": "Bleh! Your database is unfortunately correct. Can't say I'm a fan.",
+            "actors": [
+              {
+                "character": "koshi",
+                "x": 0.28,
+                "y": 0.65
+              },
+              {
+                "character": "boss",
+                "x": 0.9,
+                "y": 0.65
+              },
+              {
+                "character": "ram",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "koshi",
+            "text": "I hear toaster and water also don't mix very well either though?",
+            "actors": [
+              {
+                "character": "koshi",
+                "x": 0.28,
+                "y": 0.65
+              },
+              {
+                "character": "boss",
+                "x": 0.9,
+                "y": 0.65
+              },
+              {
+                "character": "ram",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "boss",
+            "text": "Affirmative. Kids - don't put your toasters in water!",
+            "actors": [
+              {
+                "character": "koshi",
+                "x": 0.28,
+                "y": 0.65
+              },
+              {
+                "character": "boss",
+                "x": 0.9,
+                "y": 0.65
+              },
+              {
+                "character": "ram",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          }
+        ]
+      },
+      "levelInfo": {
+        "pages": [
+          {
+            "title": "Terrain - Water",
+            "text": "Watch out for water terrain! Koshi will fall into the water and close a heart if he gets too close.\n\nStay away!",
+            "graphics": [
+              "terrain:water"
+            ]
+          }
+        ]
+      },
+      "brickTypes": [
+        {
+          "edge": "top",
+          "start": 0.2,
+          "end": 0.4,
+          "kind": "normal",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": null
+        },
+        {
+          "edge": "right",
+          "start": 0.375,
+          "end": 0.5,
+          "kind": "fast",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "barrier": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "weapon",
+            "type": "wood"
+          }
+        },
+        {
+          "edge": "right",
+          "start": 0.5,
+          "end": 0.625,
+          "kind": "fast",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "barrier": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "weapon",
+            "type": "wood"
+          }
+        },
+        {
+          "edge": "left",
+          "start": 0.375,
+          "end": 0.5,
+          "kind": "fast",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "barrier": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "weapon",
+            "type": "wood"
+          }
+        },
+        {
+          "edge": "left",
+          "start": 0.5,
+          "end": 0.625,
+          "kind": "fast",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "barrier": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "weapon",
+            "type": "wood"
+          }
+        },
+        {
+          "edge": "bottom",
+          "start": 0.4,
+          "end": 0.6,
+          "kind": "normal",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "red",
+          "conveyorDirection": "clockwise",
+          "slimed": true,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": null
+        },
+        {
+          "edge": "top",
+          "start": 0.4,
+          "end": 0.6,
+          "kind": "normal",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "red",
+          "conveyorDirection": "clockwise",
+          "slimed": true,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": null
+        },
+        {
+          "edge": "left",
+          "start": 0.25,
+          "end": 0.375,
+          "kind": "slow",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": null
+        },
+        {
+          "edge": "left",
+          "start": 0.625,
+          "end": 0.75,
+          "kind": "slow",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": null
+        },
+        {
+          "edge": "top",
+          "start": 0,
+          "end": 0.2,
+          "kind": "slow",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "item",
+            "type": "battery"
+          }
+        },
+        {
+          "edge": "bottom",
+          "start": 0.8,
+          "end": 1,
+          "kind": "slow",
+          "crumbler": null,
+          "warped": null,
+          "slimeColor": "green",
+          "conveyorDirection": "clockwise",
+          "slimed": false,
+          "springs": false,
+          "spikes": false,
+          "conveyor": false,
+          "power": false,
+          "portal": null,
+          "turret": null,
+          "hazard": null,
+          "toggle": null,
+          "boost": false,
+          "spawner": {
+            "kind": "item",
+            "type": "battery"
+          }
+        }
+      ],
+      "brickGroups": [
+        {
+          "owner": 17,
+          "members": [
+            17,
+            19
+          ]
+        },
+        {
+          "owner": 16,
+          "members": [
+            16,
+            18
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "worldId": "2",
     "number": "25",
     "id": "official-2-25",
     "level": {
