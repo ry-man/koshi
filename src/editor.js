@@ -1521,6 +1521,7 @@ function renderBrickInspector(bricks) {
     ['#brick-portal-color', chosen.some(brick => brick.portal), chosen.map(brick => brick.portal).filter(Boolean), 'red'],
     ['#brick-toggle-clicks', chosen.some(brick => brick.toggle), chosen.map(brick => brick.toggle).filter(Boolean).map(String), '1'],
     ['#brick-spawn-item', chosen.some(brick => brick.spawner), chosen.filter(brick => brick.spawner).map(brick => `${brick.spawner.kind}:${brick.spawner.type}`), 'food:S'],
+    ['#brick-spawn-initial-state', spawns.length > 0, spawns.map(spawn => spawn.initiallyActive === false ? 'inactive' : 'active'), 'active'],
   ]) {
     const input = $(selector);
     input.querySelector('option[value=""]')?.remove();
@@ -1528,6 +1529,7 @@ function renderBrickInspector(bricks) {
     const value = values.length ? common(values) : fallback;
     if (value === MIXED) mixedOption(input); else input.value = value;
   }
+  $('#brick-spawn-initial-state').parentElement.hidden = $('#brick-spawn-initial-state').disabled;
   const lifetimes = chosen.filter(brick => ['food', 'item', 'weapon'].includes(brick.spawner?.kind)).map(brick => brick.spawner.lifetime ?? '');
   $('#brick-spawn-lifetime').disabled = inert || !lifetimes.length;
   $('#brick-spawn-lifetime').value = lifetimes.length && common(lifetimes) === MIXED ? '' : lifetimes[0] ?? '';
@@ -2967,8 +2969,9 @@ function saveSpawnTemplate(key, spawn, removeIndex = null) {
   const regions = brickEditRegions(previewGame.bricks);
   const brick = previewGame.bricks.find(item => item.absorbedBy === null && regionKey(regions.get(item.id)) === key);
   if (!brick?.spawner || immutableBrick(brick.kind)) throw new Error('Select one editable spawning brick first.');
+  const { initiallyActive } = brick.spawner;
   const entries = previewGame.bricks.filter(member => member.id === brick.id || member.initialOwner === brick.id)
-    .map(member => ({ ...brickEntry(brick, regions.get(member.id)), spawner: { ...spawn } }));
+    .map(member => ({ ...brickEntry(brick, regions.get(member.id)), spawner: { ...spawn, initiallyActive } }));
   const keys = new Set(entries.map(regionKey));
   const events = removeIndex === null ? level.events : level.events.filter((_, index) => index !== removeIndex);
   level = validateDraft({ ...level, events,
@@ -3585,11 +3588,17 @@ function saveBrick(event) {
         const position = previous?.region ? { region: previous.region }
           : previous?.x === undefined ? {} : { x: previous.x, y: previous.y };
         entry.spawner = { kind, type, ...position };
+        if (previous?.initiallyActive !== undefined) entry.spawner.initiallyActive = previous.initiallyActive;
         if (kind === 'food') entry.spawner.lifetime = number('#brick-spawn-lifetime') ?? 15;
         else if (['item', 'weapon'].includes(kind) && ['item', 'weapon'].includes(previous?.kind) && previous.lifetime != null) {
           entry.spawner.lifetime = previous.lifetime;
         }
         if (kind === 'enemy') entry.spawner.shield = $('#brick-spawn-shield').value === 'none' || !$('#brick-spawn-shield').value ? null : $('#brick-spawn-shield').value;
+      }
+      if (id === 'brick-spawn-initial-state' && entry.spawner) {
+        const state = $('#brick-spawn-initial-state').value;
+        if (state === 'inactive') entry.spawner.initiallyActive = false;
+        else if (state === 'active') delete entry.spawner.initiallyActive;
       }
       if (id === 'brick-spawn-shield' && entry.spawner?.kind === 'enemy' && $('#brick-spawn-shield').value !== MIXED) entry.spawner.shield = $('#brick-spawn-shield').value === 'none' ? null : $('#brick-spawn-shield').value;
       if (id === 'brick-spawn-crab-direction' && entry.spawner?.kind === 'enemy' && entry.spawner.type === 'robo-crab'
@@ -3633,7 +3642,9 @@ function saveBrick(event) {
         if (attribute === 'portal') entry.portal = $('#brick-portal').checked ? $('#brick-portal-color').value || 'red' : null;
         else if (attribute === 'spawner') {
           const [kind, type] = $('#brick-spawn-item').value.split(':');
+          const initiallyActive = entry.spawner?.initiallyActive;
           entry.spawner = $('#brick-spawner').checked ? { kind, type, ...(kind === 'food' ? { lifetime: number('#brick-spawn-lifetime') ?? 15 } : {}) } : null;
+          if (entry.spawner && initiallyActive !== undefined) entry.spawner.initiallyActive = initiallyActive;
           if (entry.spawner && ['item', 'weapon'].includes(kind) && number('#brick-spawn-lifetime') !== null) entry.spawner.lifetime = number('#brick-spawn-lifetime');
           if (entry.spawner?.kind === 'enemy') entry.spawner.shield = $('#brick-spawn-shield').value === 'none' || !$('#brick-spawn-shield').value ? null : $('#brick-spawn-shield').value;
         } else if (attribute === 'turret') entry.turret = $(`#${id}`).checked ? $('#brick-turret-type').value || 'laser' : null;
@@ -3735,7 +3746,7 @@ function splitBricks() {
 for (const selector of ['#brick-kind', '#brick-goal-team', '#brick-crumbler', '#brick-uses', '#brick-warped', '#brick-slimed', '#brick-slime-color', '#brick-springs', '#brick-spikes', '#brick-conveyor', '#brick-conveyor-direction', '#brick-portal', '#brick-portal-color', '#brick-toggle', '#brick-toggle-clicks', '#brick-power', '#brick-spawner', '#brick-spawn-item', '#brick-spawn-lifetime', '#brick-boost', '#brick-barrier', '#brick-turret', '#brick-turret-type', '#brick-hazard', '#brick-hazard-type', '#brick-hazard-power', '#brick-hazard-interval', '#brick-hazard-color', '#brick-hazard-pattern', '#brick-hazard-patternColor']) {
   $(selector).addEventListener('change', saveBrick);
 }
-for (const selector of ['#brick-spawn-fixed', '#brick-spawn-region', '#brick-spawn-x', '#brick-spawn-y']) $(selector).addEventListener('change', saveBrick);
+for (const selector of ['#brick-spawn-initial-state', '#brick-spawn-fixed', '#brick-spawn-region', '#brick-spawn-x', '#brick-spawn-y']) $(selector).addEventListener('change', saveBrick);
 $('#connect-spawn').addEventListener('click', () => attempt(() => {
   if (readOnly()) return;
   if (connectingSpawn !== null) {

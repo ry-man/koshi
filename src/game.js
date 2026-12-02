@@ -2667,6 +2667,10 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
           const spawn = normalizeLegacyObstruction(entry.spawner), types = { food: FOODS, weapon: WEAPONS, enemy: { mouse: true, wheel: true, ram: true, bucket: true, ball: true, jackolantern: true, snake: true, goalie: true, striker: true, 'robo-koshi': true, 'robo-snail': true, 'robo-fly': true, 'robo-cow': true, 'robo-unicorn': true, 'robo-crab': true,           'robo-love-bug': true, 'robo-trash-bin': true, 'robo-moon': true, 'robo-sharpshooter': true, 'robo-cat-lady': true, 'robo-octopus-red': true, 'robo-octopus-blue': true }, heart: { heart: true }, item: ITEMS, object: OBJECTS };
           if (!spawn || !Object.hasOwn(types, spawn.kind) || !Object.hasOwn(types[spawn.kind], spawn.type)) fail(`Brick override ${i + 1} has an unknown spawning item.`);
           override.spawner = { kind: spawn.kind, type: spawn.type };
+          if (spawn.initiallyActive !== undefined) {
+            if (typeof spawn.initiallyActive !== 'boolean') fail(`Brick override ${i + 1} spawner initiallyActive must be a boolean.`);
+            override.spawner.initiallyActive = spawn.initiallyActive;
+          }
                     if (spawn.kind === 'enemy' && isOctopusType(spawn.type)
                       && !terrains.some(terrain => terrain.type === 'water')) {
                       fail(`Brick override ${i + 1}: a Robo Octopus spawner needs a water terrain region.`);
@@ -4016,7 +4020,7 @@ class Game {
       brick.hitPoint = null;
       brick.toggleRemaining = brick.toggle ?? 0;
       brick.powerOn = this.powerOn;
-      brick.spawned = false;
+      brick.spawned = brick.spawner?.initiallyActive === false;
     }
     applyBrickGroups(this.bricks, this.level.brickGroups);
     this.perimeter = brickPerimeter(this.bricks, this.width, this.height);
@@ -10088,7 +10092,7 @@ class Game {
       member.usesLeft = member.crumbler ?? null;
       member.toggleRemaining = member.toggle ?? 0;
       member.powerOn = this.powerOn;
-      member.spawned = false;
+      member.spawned = member.spawner?.initiallyActive === false;
       member.hitAt = null; member.hitNormal = null; member.hitPoint = null;
       member.initialOwner = member.id === brick.id ? null : brick.id;
       member.absorbedBy = member.initialOwner;
@@ -10196,7 +10200,7 @@ class Game {
         brick.usesLeft = brick.crumbler ?? null;
         brick.toggleRemaining = brick.toggle ?? 0;
         brick.powerOn = this.powerOn;
-        brick.spawned = false;
+        brick.spawned = brick.spawner?.initiallyActive === false;
         brick.slimeAppliedAt = brick.slimed ? this.elapsed : undefined;
         brick.hitAt = null; brick.hitNormal = null; brick.hitPoint = null;
       }

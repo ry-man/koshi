@@ -12,6 +12,34 @@ const levelFor = spawner => ({ ...blank(), brickTypes: [{ ...region, spawner }] 
 const point = item => ({ x: item.x, y: item.y });
 const quad = (...vertices) => vertices.map(([x, y]) => ({ x, y }));
 
+test('spawners default to active and inactive spawners spend a Battery even on first use', () => {
+  const spawn = { kind: 'item', type: 'smiley-cookie', x: .35, y: .4 };
+  assert.throws(() => validateCustomLevel(levelFor({ ...spawn, initiallyActive: 'false' })), /initiallyActive must be a boolean/);
+  for (const setting of [{}, { initiallyActive: true }, { initiallyActive: false }]) {
+    const level = levelFor({ ...spawn, ...setting });
+    const inactive = setting.initiallyActive === false;
+    assert.deepEqual(validateCustomLevel(level), level);
+    const game = new Game(() => .5, { customLevel: level });
+    game.start();
+    const brick = game.bricks.find(brick => brick.spawner);
+    assert.equal(brick.spawned, inactive);
+    game.touchSpawner(brick);
+    assert.equal(game.items.length, inactive ? 0 : 1);
+    game.spawnerTouching.clear();
+    game.batteries = 2;
+    game.touchSpawner(brick);
+    game.touchSpawner(brick);
+    assert.equal(game.batteries, 1, 'continuous contact spends only one Battery');
+    assert.equal(game.items.length, inactive ? 1 : 2);
+    game.spawnerTouching.clear();
+    game.touchSpawner(brick);
+    assert.equal(game.batteries, 0);
+    assert.equal(game.items.length, inactive ? 2 : 3);
+    game.reset();
+    assert.equal(game.bricks.find(brick => brick.spawner).spawned, inactive);
+  }
+});
+
 test('spawner regions round-trip and reject malformed, crossed, degenerate, and fixed regions', () => {
   const region = quad([.1, .1], [.8, .1], [.3, .3], [.1, .8]);
   const spawn = { kind: 'item', type: 'smiley-cookie', region };
@@ -213,6 +241,23 @@ test('switching a food spawner to an item or weapon does not inherit the food li
   }
 });
 
+test('editor persists the initial spawning state independently of the spawned item', () => {
+  const { context, $, refresh, savedSpawn } = editorFixture();
+  const setState = value => {
+    $('#brick-spawn-initial-state').value = value;
+    context.saveBrick({ target: { id: 'brick-spawn-initial-state' } });
+    refresh();
+  };
+  setState('inactive');
+  assert.equal(savedSpawn().initiallyActive, false);
+  $('#brick-spawn-item').value = 'weapon:silver';
+  context.saveBrick({ target: { id: 'brick-spawn-item' } });
+  refresh();
+  assert.deepEqual({ ...savedSpawn() }, { kind: 'weapon', type: 'silver', initiallyActive: false });
+  setState('active');
+  assert.deepEqual({ ...savedSpawn() }, { kind: 'weapon', type: 'silver' });
+});
+
 test('switching between item and weapon spawners preserves each selected lifetime', () => {
   const base = new Game(() => .5, { customLevel: blank(), editorPreview: true });
   const regions = brickEditRegions(base.bricks);
@@ -389,7 +434,7 @@ test('merged spawning bricks share one connected template and render only one li
   const members = initial.perimeter.slice(0, 2), owner = members[0];
   const regions = brickEditRegions(initial.bricks);
   const level = { ...blank(), brickGroups: [{ owner, members }],
-    brickTypes: members.map(id => ({ ...regions.get(id), kind: 'normal', spawner: { kind: 'item', type: 'smiley-cookie' } })),
+    brickTypes: members.map(id => ({ ...regions.get(id), kind: 'normal', spawner: { kind: 'item', type: 'smiley-cookie', initiallyActive: false } })),
     events: [{ time: 5, kind: 'enemy', type: 'mouse', x: .4, y: .6, shield: 'green' }],
   };
   const { context, key, refresh, $ } = editorFixture(level);
@@ -401,6 +446,7 @@ test('merged spawning bricks share one connected template and render only one li
     assert.equal(context.previewGame.bricks[id].spawner.type, 'mouse');
     assert.equal(context.previewGame.bricks[id].spawner.shield, 'green');
     assert.equal(context.previewGame.bricks[id].spawner.x, .4);
+    assert.equal(context.previewGame.bricks[id].spawner.initiallyActive, false);
   }
   context.renderSpawnLinks(context.spawnTemplates());
   assert.equal($('#spawn-links').children.length, 1);

@@ -2918,7 +2918,12 @@ independent of cooldown color and preserved when switching surfaces.
 Optional `portal` is `"red"`, `"orange"`, `"yellow"`, `"green"`, `"blue"`, or
 `"purple"`; `null` removes it. Each color must map to exactly two physical
 bricks after applying all overrides. Optional `boost` is a boolean.
-Optional `spawner` is an object with `kind` and `type`, or `null` to remove it:
+Optional `spawner` is an object with `kind` and `type`, or `null` to remove it.
+In the editor, **Initial spawning state** defaults to **Active**, so the first
+use is free. Choose **Inactive (Battery required)** (`"initiallyActive": false`
+inside `spawner`) to spend one Battery on every successful activation, including
+the first.
+
 Optional `x` and `y`, both fractions from 0 to 1, select a fixed location in the
 playable area. Omit both (and `region`) to keep existing board-wide random
 spawning. For example,

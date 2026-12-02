@@ -419,7 +419,8 @@ function specialLabel(brick) {
         : spawn?.kind === 'enemy' ? CHARACTERS[spawn.type]
         : spawn?.type;
   const hazard = brick.hazard ? `, Hazard: ${HAZARDS[brick.hazard.type].name}${brick.hazard.power ? `, active with ${brick.hazard.power} power` : ', always operating'}${HAZARDS[brick.hazard.type].interval ? `, shoots every ${brick.hazard.interval ?? HAZARDS[brick.hazard.type].interval}s` : ''}` : '';
-  return `${brick.power ? `, Power: ${brick.powerOn ? 'on' : 'off'}` : ''}${brick.portal ? `, ${brick.portal} portal: paired teleport` : ''}${brick.toggle ? `, Toggle: ${brick.toggle} clicks, ${brick.toggleRemaining} more until enabled` : ''}${spawn ? `, Spawning: ${spawnName}${brick.spawned ? ', already used' : ', once on contact'}` : ''}${brick.boost ? ', Boost: double-speed fiery launch from rest' : ''}${brick.barrier ? ', Barrier: selection extends or retracts an enemy and bomb fence' : ''}${brick.turret ? `, ${brick.turret} turret` : ''}${hazard}`;
+  const spawnState = !brick.spawned ? 'once on contact' : spawn?.initiallyActive === false ? 'Battery required' : 'already used';
+  return `${brick.power ? `, Power: ${brick.powerOn ? 'on' : 'off'}` : ''}${brick.portal ? `, ${brick.portal} portal: paired teleport` : ''}${brick.toggle ? `, Toggle: ${brick.toggle} clicks, ${brick.toggleRemaining} more until enabled` : ''}${spawn ? `, Spawning: ${spawnName}, ${spawnState}` : ''}${brick.boost ? ', Boost: double-speed fiery launch from rest' : ''}${brick.barrier ? ', Barrier: selection extends or retracts an enemy and bomb fence' : ''}${brick.turret ? `, ${brick.turret} turret` : ''}${hazard}`;
 }
 function svgNode(tag, attributes = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
