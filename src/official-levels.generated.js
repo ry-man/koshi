@@ -26336,6 +26336,19 @@ const levels = [
             "angle": 90
           },
           "lifetime": 12
+        },
+        {
+          "time": 70,
+          "kind": "food",
+          "type": "S",
+          "x": 0.009827406178981635,
+          "y": 0.4982760538316094,
+          "group": {
+            "shape": "line",
+            "count": 8,
+            "angle": 90
+          },
+          "lifetime": 12
         }
       ],
       "bossLevel": false,
@@ -27117,6 +27130,115 @@ const levels = [
           "type": "noSelect",
           "brickType": "fast"
         }
+      },
+      "cutscene": {
+        "theme": "catnip-beach",
+        "lines": [
+          {
+            "speaker": "ram",
+            "text": "Koshi will need this key to get through to the next area. Let's hide it over in that case made of glass.",
+            "actors": [
+              {
+                "character": "ram",
+                "x": 0.9,
+                "y": 0.65,
+                "accessories": [
+                  "item:key"
+                ]
+              },
+              {
+                "character": "robo-trash-bin",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "robo-trash-bin",
+            "text": "I'm sure he won't be able to smash it with that new hammer he discovered in the previous level!",
+            "actors": [
+              {
+                "character": "ram",
+                "x": 0.9,
+                "y": 0.65,
+                "accessories": [
+                  "item:key"
+                ]
+              },
+              {
+                "character": "robo-trash-bin",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "ram",
+            "text": "Wait... do you hear that sound?",
+            "actors": [
+              {
+                "character": "ram",
+                "x": 0.9,
+                "y": 0.65,
+                "accessories": [
+                  "item:key"
+                ]
+              },
+              {
+                "character": "robo-trash-bin",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "ram",
+            "text": "By God, trash-bin! It's Koshi's entrance music!",
+            "actors": [
+              {
+                "character": "ram",
+                "x": 0.9,
+                "y": 0.65,
+                "accessories": [
+                  "item:key"
+                ]
+              },
+              {
+                "character": "robo-trash-bin",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          },
+          {
+            "speaker": "koshi",
+            "text": "Finally... the Koshi... has returned... to the battle!",
+            "actors": [
+              {
+                "character": "koshi",
+                "x": 0.1,
+                "y": 0.65,
+                "accessories": [
+                  "sunglasses",
+                  "weapon:hammer-gold"
+                ]
+              },
+              {
+                "character": "ram",
+                "x": 0.9,
+                "y": 0.65,
+                "accessories": [
+                  "item:key"
+                ]
+              },
+              {
+                "character": "robo-trash-bin",
+                "x": 0.58,
+                "y": 0.65
+              }
+            ]
+          }
+        ]
       },
       "levelInfo": {
         "pages": [
