@@ -171,6 +171,7 @@
             <div id="markers"></div>
             <button id="koshi-start-marker" class="marker koshi-start-marker" type="button" aria-label="Koshi starting point"><img src="./icons/koshi.svg" alt=""><small>Start</small></button>
             <svg id="spawn-links" aria-hidden="true"></svg>
+            <svg id="spawn-regions" role="group" aria-label="Selected brick spawn regions"></svg>
             <div id="camera-outline" aria-hidden="true" hidden></div>
             <div id="selection-box" aria-hidden="true" hidden></div>
           </div>
@@ -293,6 +294,7 @@
             <fieldset id="brick-spawn-position" disabled>
               <legend>Spawn location</legend>
               <label><input id="brick-spawn-fixed" type="checkbox"> Use a specific location</label>
+              <label><input id="brick-spawn-region" type="checkbox"> Random within a region</label>
               <div class="input-pair"><label>X (%)<input id="brick-spawn-x" type="number" min="0" max="100" step="any" value="50"></label><label>Y (%)<input id="brick-spawn-y" type="number" min="0" max="100" step="any" value="50"></label></div>
               <button id="connect-spawn" type="button" aria-pressed="false">Connect placed object</button>
             </fieldset>

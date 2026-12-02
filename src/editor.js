@@ -1503,6 +1503,9 @@ function renderBrickInspector(bricks) {
   const fixed = spawns.filter(spawn => spawn.x !== undefined);
   $('#brick-spawn-fixed').checked = !!spawns.length && fixed.length === spawns.length;
   $('#brick-spawn-fixed').indeterminate = !!fixed.length && fixed.length !== spawns.length;
+  const regionCount = spawns.filter(spawn => spawn.region).length;
+  $('#brick-spawn-region').checked = !!regionCount && regionCount === spawns.length;
+  $('#brick-spawn-region').indeterminate = !!regionCount && regionCount !== spawns.length;
   for (const field of ['x', 'y']) {
     const input = $(`#brick-spawn-${field}`);
     const value = common(fixed.map(spawn => spawn[field]));
@@ -1829,6 +1832,7 @@ function renderBoard() {
   renderCatTracks();
   const templates = spawnTemplates();
   renderSpawnLinks(templates);
+  renderSpawnRegions();
   [...level.events.map((event, index) => ({ event: event.spawnPercent === undefined ? event
     : { ...event, time: previewGame.eventAppearanceTime(event) }, index })), ...templates]
     .filter(({ event }) => $('#show-random').checked || !(event.random || event.previewRandom))
@@ -2898,6 +2902,60 @@ function renderSpawnLinks(templates) {
   }
 }
 
+function renderSpawnRegions(draft = null) {
+  const svg = $('#spawn-regions'), ns = 'http://www.w3.org/2000/svg';
+  svg.replaceChildren();
+  svg.setAttribute('viewBox', `0 0 ${previewGame.width} ${previewGame.height}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const regions = brickEditRegions(previewGame.bricks);
+  for (const brick of previewGame.bricks) {
+    if (brick.absorbedBy !== null || !brick.spawner?.region) continue;
+    const key = regionKey(regions.get(brick.id));
+    if (!selectedBricks.has(key)) continue;
+    const spawn = draft?.spawnKey === key ? draft.spawn : brick.spawner;
+    const points = spawn.region.map(({ x, y }) => previewGame.campaignEventPoint(x, y));
+    const polygon = document.createElementNS(ns, 'polygon');
+    polygon.setAttribute('points', points.map(({ x, y }) => `${x},${y}`).join(' '));
+    svg.append(polygon);
+    if (readOnly() || immutableBrick(brick.kind)) continue;
+    points.forEach(({ x, y }, index) => {
+      const handle = document.createElementNS(ns, 'circle');
+      for (const [name, value] of Object.entries({ cx: x, cy: y, r: 8, class: 'spawn-region-vertex',
+        tabindex: 0, 'data-spawn-key': key, 'data-vertex': index, role: 'button',
+        'aria-label': `Brick ${brick.id + 1} spawn region vertex ${index + 1}` })) handle.setAttribute(name, value);
+      handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || gesture) return;
+        event.preventDefault(); event.stopPropagation();
+        pausePreview();
+        startGesture(event, { type: 'spawn-region', spawnKey: key, spawn, index, start: pointerPosition(event) });
+      });
+      handle.addEventListener('keydown', event => {
+        const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (!direction) return;
+        event.preventDefault(); event.stopPropagation();
+        finishSpawnRegionEdit(key, index, moveSpawnRegionVertex(spawn, index, placementStep(direction)));
+      });
+      svg.append(handle);
+    });
+  }
+}
+
+function moveSpawnRegionVertex(spawn, index, delta) {
+  const region = spawn.region.map((node, i) => i !== index ? node : {
+    x: Math.max(0, Math.min(1, node.x + delta.x)),
+    y: Math.max(0, Math.min(1, node.y + delta.y)),
+  });
+  return { ...spawn, region };
+}
+
+function finishSpawnRegionEdit(key, index, spawn) {
+  if (spawn) {
+    attempt(() => saveSpawnTemplate(key, spawn));
+    renderBoard();
+  } else renderSpawnRegions();
+  $('#spawn-regions').querySelector(`[data-spawn-key="${key}"][data-vertex="${index}"]`)?.focus({ preventScroll: true });
+}
+
 function spawnTemplate(key) {
   const template = spawnTemplates().find(item => item.spawnKey === key);
   if (!template) throw new Error('Select a spawning brick with a fixed location.');
@@ -3236,7 +3294,11 @@ board.addEventListener('pointermove', event => {
   if (!gesture || gesture.pointerId !== event.pointerId) return;
   if (!gesture.moved && Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) < 5) return;
   gesture.moved = true;
-  if (gesture.type === 'koshi') {
+  if (gesture.type === 'spawn-region') {
+    const point = pointerPosition(event), { spawn, index, start, spawnKey } = gesture;
+    gesture.draft = moveSpawnRegionVertex(spawn, index, { x: point.x - start.x, y: point.y - start.y });
+    renderSpawnRegions({ spawnKey, spawn: gesture.draft });
+  } else if (gesture.type === 'koshi') {
     const point = pointerPosition(event);
     level = { ...level, koshiStart: placementPosition(
       gesture.point.x + point.x - gesture.start.x, gesture.point.y + point.y - gesture.start.y) };
@@ -3270,6 +3332,11 @@ board.addEventListener('pointerup', event => {
   if (board.hasPointerCapture(event.pointerId)) board.releasePointerCapture(event.pointerId);
   $('#selection-box').hidden = true;
   const current = gesture;
+  if (current.type === 'spawn-region') {
+    gesture = null;
+    finishSpawnRegionEdit(current.spawnKey, current.index, current.draft);
+    return;
+  }
   if (current.type === 'koshi') {
     gesture = null;
     if (current.moved) attempt(() => saveKoshiStart(level.koshiStart));
@@ -3316,6 +3383,11 @@ board.addEventListener('pointerup', event => {
   else { if (!current.additive) setSelection([], []); board.focus({ preventScroll: true }); }
 });
 board.addEventListener('pointercancel', () => {
+  if (gesture?.type === 'spawn-region') {
+    const { spawnKey, index } = gesture;
+    gesture = null;
+    finishSpawnRegionEdit(spawnKey, index); return;
+  }
   if (gesture?.type === 'koshi') {
     if (gesture.origin === undefined) delete level.koshiStart;
     else level.koshiStart = gesture.origin;
@@ -3335,6 +3407,10 @@ board.addEventListener('pointercancel', () => {
 });
 board.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
+    if (gesture?.type === 'spawn-region') {
+      if (board.hasPointerCapture(gesture.pointerId)) board.releasePointerCapture(gesture.pointerId);
+      gesture = null;
+    }
     connectingSpawn = null; trackObjectAction = null; obstructionTool = null; syncObstructionTool();
     setSelection([], []); board.focus({ preventScroll: true });
   }
@@ -3506,7 +3582,8 @@ function saveBrick(event) {
       if (id === 'brick-spawn-item' && $('#brick-spawn-item').value !== MIXED) {
         const [kind, type] = $('#brick-spawn-item').value.split(':');
         const previous = entry.spawner;
-        const position = entry.spawner?.x === undefined ? {} : { x: entry.spawner.x, y: entry.spawner.y };
+        const position = previous?.region ? { region: previous.region }
+          : previous?.x === undefined ? {} : { x: previous.x, y: previous.y };
         entry.spawner = { kind, type, ...position };
         if (kind === 'food') entry.spawner.lifetime = number('#brick-spawn-lifetime') ?? 15;
         else if (['item', 'weapon'].includes(kind) && ['item', 'weapon'].includes(previous?.kind) && previous.lifetime != null) {
@@ -3534,10 +3611,17 @@ function saveBrick(event) {
             if ($(`#brick-spawn-${field}`).value === '') throw new Error('Enter both spawn coordinates.');
           }
           if (id === 'brick-spawn-fixed') {
+            delete entry.spawner.region;
             entry.spawner.x = Number($('#brick-spawn-x').value) / 100;
             entry.spawner.y = Number($('#brick-spawn-y').value) / 100;
           } else entry.spawner[id.slice(12)] = Number($(`#${id}`).value) / 100;
         }
+      }
+      if (entry.spawner && id === 'brick-spawn-region') {
+        if ($('#brick-spawn-region').checked) {
+          delete entry.spawner.x; delete entry.spawner.y;
+          entry.spawner.region ??= [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+        } else delete entry.spawner.region;
       }
       const editedSurface = id === 'brick-portal-color' ? 'portal' : id === 'brick-spawn-item' ? 'spawner'
         : id === 'brick-turret-type' ? 'turret' : id === 'brick-hazard-type' ? 'hazard' : null;
@@ -3651,7 +3735,7 @@ function splitBricks() {
 for (const selector of ['#brick-kind', '#brick-goal-team', '#brick-crumbler', '#brick-uses', '#brick-warped', '#brick-slimed', '#brick-slime-color', '#brick-springs', '#brick-spikes', '#brick-conveyor', '#brick-conveyor-direction', '#brick-portal', '#brick-portal-color', '#brick-toggle', '#brick-toggle-clicks', '#brick-power', '#brick-spawner', '#brick-spawn-item', '#brick-spawn-lifetime', '#brick-boost', '#brick-barrier', '#brick-turret', '#brick-turret-type', '#brick-hazard', '#brick-hazard-type', '#brick-hazard-power', '#brick-hazard-interval', '#brick-hazard-color', '#brick-hazard-pattern', '#brick-hazard-patternColor']) {
   $(selector).addEventListener('change', saveBrick);
 }
-for (const selector of ['#brick-spawn-fixed', '#brick-spawn-x', '#brick-spawn-y']) $(selector).addEventListener('change', saveBrick);
+for (const selector of ['#brick-spawn-fixed', '#brick-spawn-region', '#brick-spawn-x', '#brick-spawn-y']) $(selector).addEventListener('change', saveBrick);
 $('#connect-spawn').addEventListener('click', () => attempt(() => {
   if (readOnly()) return;
   if (connectingSpawn !== null) {
@@ -4027,6 +4111,8 @@ function resizeLevel(length) {
         checkExtent(game.campaignEventPoint(entry.spawner.x, entry.spawner.y).x, entry.spawner, 'A brick spawn point');
         entry.spawner = point(entry.spawner, 'A brick spawn point');
       }
+      if (entry.spawner?.region) entry.spawner.region = entry.spawner.region.map(node =>
+        wallEnemy({ ...entry.spawner, ...node }) ? node : point(node, 'A brick spawn region vertex'));
     }
     entries.set(id, entry);
   }

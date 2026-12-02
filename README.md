@@ -2920,7 +2920,8 @@ Optional `portal` is `"red"`, `"orange"`, `"yellow"`, `"green"`, `"blue"`, or
 bricks after applying all overrides. Optional `boost` is a boolean.
 Optional `spawner` is an object with `kind` and `type`, or `null` to remove it:
 Optional `x` and `y`, both fractions from 0 to 1, select a fixed location in the
-playable area. Omit both to keep existing random spawning. For example,
+playable area. Omit both (and `region`) to keep existing board-wide random
+spawning. For example,
 `{ "kind": "item", "type": "smiley-cookie", "x": 0.7, "y": 0.4 }` always spawns
 at that location, including after Battery reactivation. Fixed locations adapt to
 both board layouts; wheels, snakes and cows snap to the nearest playable edge.
@@ -2937,6 +2938,20 @@ or use arrow keys to move its spawn location; obstruction templates also retain
 corner/side resize handles. Editing the brick updates its template immediately.
 Escape or the connection button cancels linking. Unchecking fixed location
 returns to random spawning. All settings survive save/export/import/playtest.
+
+For a bounded random spawn, enable **Random within a region** and drag the four
+corners on the map (or focus a corner and use the arrow keys). The overlay appears
+only while its spawning brick is selected. JSON stores this as `spawner.region`:
+four `{ "x": ..., "y": ... }` points in boundary order, using the same normalized
+coordinates as a fixed spawn. The quadrilateral may be concave but cannot cross
+itself or have collinear adjacent edges. A region and a fixed location are
+mutually exclusive.
+
+Each activation rolls a new spawn center inside the region, subject to normal
+placement rules. For perimeter enemies the region must touch the playable
+edge, for Robo Octopuses it must overlap water, and on scrolling levels the
+spawn must remain on screen. If no valid point is available, nothing spawns and
+the brick can be tried again without spending a Battery.
 
 Spawner types:
 `food` uses any food code plus a `lifetime` of 0.1-3600 seconds; `weapon` uses

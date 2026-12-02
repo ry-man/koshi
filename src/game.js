@@ -2193,6 +2193,18 @@ function validateCatTracks(tracks) {
   });
 }
 
+function spawnRegionTriangles(nodes) {
+  const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(cross(nodes[i], nodes[(i + 1) % 4], nodes[(i + 2) % 4])) <= 1e-10) return [];
+  }
+  for (const i of [0, 1]) {
+    const [a, b, c, d] = [0, 1, 2, 3].map(offset => nodes[(i + offset) % 4]);
+    if (cross(a, c, b) * cross(a, c, d) < 0) return [[a, b, c], [a, c, d]];
+  }
+  return [];
+}
+
 function terrainContains(terrain, point) {
   const nodes = terrain.path?.nodes ?? terrain.nodes;
   let inside = false;
@@ -2659,6 +2671,17 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
                       && !terrains.some(terrain => terrain.type === 'water')) {
                       fail(`Brick override ${i + 1}: a Robo Octopus spawner needs a water terrain region.`);
                     }
+          if (spawn.region !== undefined) {
+            const label = `Brick override ${i + 1} spawn region`;
+            if (spawn.x !== undefined || spawn.y !== undefined) fail(`${label} cannot be combined with a fixed location.`);
+            if (!Array.isArray(spawn.region) || spawn.region.length !== 4) fail(`${label} needs four vertices.`);
+            const nodes = Array.from(spawn.region, (node, index) => ({
+              x: number(node?.x, 0, 1, `${label} vertex ${index + 1} X`),
+              y: number(node?.y, 0, 1, `${label} vertex ${index + 1} Y`),
+            }));
+            if (!spawnRegionTriangles(nodes).length) fail(`${label} must be a nondegenerate, non-crossing quadrilateral.`);
+            override.spawner.region = nodes;
+          }
           if (spawn.x !== undefined || spawn.y !== undefined) {
             override.spawner.x = number(spawn.x, 0, 1, `Brick override ${i + 1} spawn X`);
             override.spawner.y = number(spawn.y, 0, 1, `Brick override ${i + 1} spawn Y`);
@@ -4494,17 +4517,28 @@ class Game {
 
   spawnFromBrick(brick) {
     const spawn = brick.spawner;
+    if (this.catBlockCollected && spawn.kind === 'item' && this.isCatBlockSource(spawn)) {
+      brick.spawned = true;
+      return;
+    }
+    const time = this.elapsed;
+    const delayed = spawn.kind === 'object' && (OBJECTS[spawn.type].obstruction || OBJECTS[spawn.type].bumper);
+    const regionPoint = spawn.region ? this.randomBrickRegionPoint(spawn, time + (delayed ? 2 : 0)) : null;
+    if (spawn.region && !regionPoint) {
+      console.warn(`Brick ${brick.id + 1}: no valid location in its spawn region for ${spawn.type}.`);
+      return false;
+    }
     brick.spawned = true;
-    if (this.catBlockCollected && spawn.kind === 'item' && this.isCatBlockSource(spawn)) return;
-    if (spawn.x !== undefined && spawn.y !== undefined) {
-      const items = spawn.kind === 'heart' ? [this.campaignEventPoint(spawn.x, spawn.y)]
-        : this.createCustomSpawn({ ...spawn, time: this.elapsed });
-      if (spawn.kind === 'object' && (OBJECTS[spawn.type].obstruction || OBJECTS[spawn.type].bumper)) {
-        this.pendingSpawns.set({}, { kind: OBJECTS[spawn.type].bumper ? 'bumper' : 'obstruction', time: this.elapsed + 2, duration: 2, items });
+    if (regionPoint || (spawn.x !== undefined && spawn.y !== undefined)) {
+      const event = { ...spawn, time };
+      const items = spawn.kind === 'heart' ? [regionPoint ?? this.campaignEventPoint(spawn.x, spawn.y)]
+        : regionPoint ? this.createCustomEntity(event, regionPoint) : this.createCustomSpawn(event);
+      if (delayed) {
+        this.pendingSpawns.set({}, { kind: OBJECTS[spawn.type].bumper ? 'bumper' : 'obstruction', time: time + 2, duration: 2, items });
       } else {
         const target = spawn.kind === 'enemy' ? this.robots : spawn.kind === 'food' ? this.food
           : spawn.kind === 'weapon' ? this.weapons : spawn.kind === 'item' ? this.items : spawn.kind === 'heart' ? this.healing
-            : OBJECTS[spawn.type].bumper ? this.bumpers : OBJECTS[spawn.type].bubble ? this.bubbles
+            : OBJECTS[spawn.type].bubble ? this.bubbles
               : OBJECTS[spawn.type].catCircle ? this.catCircles
                 : OBJECTS[spawn.type].itemCase ? this.itemCases : this.soccerBalls;
         target.push(...items);
@@ -4521,7 +4555,6 @@ class Game {
     else if (spawn.kind === 'weapon') this.weapons.push(this.createCollectible(this.elapsed, spawn.type, spawn.lifetime));
     else if (spawn.kind === 'item') this.items.push(this.createCollectible(this.elapsed, spawn.type, spawn.lifetime));
     else if (spawn.kind === 'object') {
-      const delayed = OBJECTS[spawn.type].obstruction || OBJECTS[spawn.type].bumper;
       const point = this.randomSpawnPoint(this.elapsed + (delayed ? 2 : 0), this.spawnRadius(spawn));
       if (OBJECTS[spawn.type].bumper) {
         this.pendingSpawns.set({}, { kind: 'bumper', time: this.elapsed + 2, duration: 2,
@@ -4544,11 +4577,8 @@ class Game {
   touchSpawner(brick) {
     if (this.spawnerTouching.has(brick.id)) return;
     this.spawnerTouching.add(brick.id);
-    if (brick.spawned && this.batteries > 0) {
-      brick.spawned = false;
-      this.batteries--;
-    }
     if (!brick.spawned) this.spawnFromBrick(brick);
+    else if (this.batteries > 0 && this.spawnFromBrick(brick) !== false) this.batteries--;
   }
 
   touchTurret(brick) {
@@ -5308,7 +5338,7 @@ class Game {
     return OBJECTS[event.type].bubble ? 24 : 20;
   }
 
-  randomSpawnBounds(time = this.elapsed, radius = 18, visibilityDuration = 1) {
+  randomSpawnBounds(time = this.elapsed, radius = 18, visibilityDuration = 1, allowEmpty = false) {
     const bounds = this.bounds();
     if (!this.level.autoscroll) return bounds;
     const camera = this.camera(time), next = this.camera(time + visibilityDuration);
@@ -5318,7 +5348,7 @@ class Game {
       right: Math.min(bounds.right, camera.x + camera.width - radius, next.x + next.width - radius),
       bottom: Math.min(bounds.bottom, camera.y + camera.height - radius, next.y + next.height - radius),
     };
-    if (result.left > result.right || result.top > result.bottom) {
+    if (!allowEmpty && (result.left > result.right || result.top > result.bottom)) {
       throw new RangeError('No random spawn can remain on screen for one second at this camera speed.');
     }
     return result;
@@ -5329,7 +5359,77 @@ class Game {
       spacing ? this.collectiblePoints() : [], spacing, isSafe);
   }
 
-  findRandomSpawnPoint(b, crowd, spacing, isSafe = null) {
+  randomBrickRegionPoint(spawn, time) {
+    const enemy = spawn.kind === 'enemy';
+    const perimeter = enemy && ['wheel', 'snake', 'robo-cow'].includes(spawn.type);
+    const water = enemy && isOctopusType(spawn.type);
+    const pickup = ['food', 'weapon', 'item', 'heart'].includes(spawn.kind);
+    const stamp = spawn.kind === 'item' && needsBrickSpawnClearance(spawn.type);
+    const radius = stamp ? DITTO_STAMP_RADIUS : this.spawnRadius(spawn);
+    const nodes = spawn.region.map(({ x, y }) => this.campaignEventPoint(x, y));
+    const triangles = spawnRegionTriangles(nodes).map(triangle => triangle.map(({ x, y }) => [x, y]));
+    const b = this.randomSpawnBounds(time, radius, 1, true), board = this.bounds();
+    const bounds = {
+      left: Math.max(b.left, Math.min(...nodes.map(node => node.x))),
+      right: Math.min(b.right, Math.max(...nodes.map(node => node.x))),
+      top: Math.max(b.top, Math.min(...nodes.map(node => node.y))),
+      bottom: Math.min(b.bottom, Math.max(...nodes.map(node => node.y))),
+    };
+    if (bounds.left > bounds.right || bounds.top > bounds.bottom) return null;
+    const { left, right, top, bottom } = bounds;
+    const clipped = triangles.map(triangle => [
+      ([x]) => x - left, ([x]) => right - x, ([, y]) => y - top, ([, y]) => bottom - y,
+    ].reduce(clipFirePolygon, triangle)).filter(polygon => polygon.length);
+    const pieces = [];
+    for (const polygon of clipped) {
+      if (perimeter) {
+        for (const [axis, edge] of [[0, board.left], [0, board.right], [1, board.top], [1, board.bottom]]) {
+          const points = polygon.filter(point => Math.abs(point[axis] - edge) <= 1e-9)
+            .sort((a, b) => a[1 - axis] - b[1 - axis]);
+          if (!points.length) continue;
+          const first = points[0], last = points.at(-1), ends = [first, last].map(point =>
+            axis === 0 ? [edge, point[1]] : [point[0], edge]);
+          pieces.push({ points: ends, weight: last[1 - axis] - first[1 - axis] });
+        }
+      } else {
+        const [a] = polygon;
+        for (let i = 1; i + 1 < polygon.length; i++) {
+          const [p, q] = [polygon[i], polygon[i + 1]];
+          pieces.push({ points: [a, p, q], weight: Math.abs((p[0] - a[0]) * (q[1] - a[1]) - (p[1] - a[1]) * (q[0] - a[0])) });
+        }
+        if (polygon.length < 3) pieces.push({ points: polygon, weight: 0 });
+      }
+    }
+    if (!pieces.length) return null;
+    const total = pieces.reduce((sum, piece) => sum + piece.weight, 0);
+    const pointAt = ([[x, y], [px, py] = [x, y], [qx, qy] = [x, y]], u, v = 0) =>
+      ({ x: x + (px - x) * u + (qx - x) * v, y: y + (py - y) * u + (qy - y) * v });
+    const sample = () => {
+      let roll = this.random() * total;
+      const { points } = pieces.find(piece => (roll -= piece.weight) < 0) ?? pieces[0];
+      let u = this.random(), v = points.length === 3 ? this.random() : 0;
+      if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      return pointAt(points, u, v);
+    };
+    const parts = stamp ? this.brickParts() : null;
+    const safe = point => {
+      if (point.x < left || point.x > right || point.y < top || point.y > bottom || !terrainContains({ nodes }, point)) return false;
+      if (perimeter && point.x !== board.left && point.x !== board.right && point.y !== board.top && point.y !== board.bottom) return false;
+      if (water && !this.inWater(point)) return false;
+      if (enemy) return this.enemySpawnClear({ ...point, type: spawn.type, radius,
+        ...(perimeter ? { distance: this.perimeterPosition(point) } : {}) });
+      return (!pickup || this.pickupClear(point)) && (!stamp || this.stampSpawnClear(point, parts));
+    };
+    const anchors = pieces.flatMap(({ points }) => [
+      ...points.map(([x, y]) => ({ x, y })),
+      pointAt(points, points.length === 2 ? .5 : 1 / 3, 1 / 3),
+    ]);
+    if (water) for (const terrain of this.waterTerrains()) anchors.push(...terrain.path.nodes);
+    return this.findRandomSpawnPoint(bounds, enemy ? [] : this.collectiblePoints(), enemy ? 0 : SPAWN_SPACING,
+      safe, { sample, anchors });
+  }
+
+  findRandomSpawnPoint(b, crowd, spacing, isSafe = null, region = null) {
     if (b.left > b.right || b.top > b.bottom) throw new RangeError('No space is available for this random spawn formation.');
     let best = null, bestGap = -Infinity;
     const consider = point => {
@@ -5339,9 +5439,11 @@ class Game {
       return gap >= spacing;
     };
     for (let attempt = 0; attempt < (spacing ? 160 : 64); attempt++) {
-      const point = { x: b.left + this.random() * (b.right - b.left), y: b.top + this.random() * (b.bottom - b.top) };
+      const point = region ? region.sample()
+        : { x: b.left + this.random() * (b.right - b.left), y: b.top + this.random() * (b.bottom - b.top) };
       if (consider(point)) return point;
     }
+    if (region) for (const point of region.anchors) if (consider(point)) return point;
     // Search the whole area before accepting reduced spacing, even with repeated random values.
     const columns = Math.max(1, Math.ceil((b.right - b.left) / 8));
     const rows = Math.max(1, Math.ceil((b.bottom - b.top) / 8));
@@ -5363,6 +5465,7 @@ class Game {
       }
       return best;
     }
+    if (region) return null;
     throw new RangeError('No safe random spawn location is available.');
   }
 

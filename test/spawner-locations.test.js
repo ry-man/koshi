@@ -10,6 +10,83 @@ const blank = () => ({ version: 1, id: 'Fixed spawners', duration: 60, goal: 100
 const region = { edge: 'top', start: 0, end: .1, kind: 'normal' };
 const levelFor = spawner => ({ ...blank(), brickTypes: [{ ...region, spawner }] });
 const point = item => ({ x: item.x, y: item.y });
+const quad = (...vertices) => vertices.map(([x, y]) => ({ x, y }));
+
+test('spawner regions round-trip and reject malformed, crossed, degenerate, and fixed regions', () => {
+  const region = quad([.1, .1], [.8, .1], [.3, .3], [.1, .8]);
+  const spawn = { kind: 'item', type: 'smiley-cookie', region };
+  assert.deepEqual(validateCustomLevel(levelFor(spawn)), levelFor(spawn));
+  for (const invalid of [
+    { region: region.slice(0, 3) }, { region: [region[0], , region[2], region[3]] },
+    { region: quad([0, 0], [1, 1], [1, 0], [0, 1]) },
+    { region: quad([0, 0], [.5, 0], [1, 0], [0, 1]) },
+    { region: quad([0, 0], [1, 0], [1, 1.1], [0, 1]) }, { x: .2, y: .2 },
+  ]) assert.throws(() => validateCustomLevel(levelFor({ ...spawn, ...invalid })), /spawn region/);
+});
+
+test('each activation rolls within the concave region in landscape and rotated portrait', () => {
+  const region = quad([.1, .1], [.8, .1], [.3, .3], [.1, .8]);
+  for (const portrait of [false, true]) {
+    let seed = 137;
+    const game = new Game(() => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32), {
+      portrait, customLevel: { ...levelFor({ kind: 'item', type: 'smiley-cookie', region, lifetime: 10 }), coordinateOrientation: 'landscape' },
+    });
+    game.start();
+    const brick = game.bricks.find(brick => brick.spawner);
+    game.batteries = 31;
+    for (let i = 0; i < 32; i++) {
+      game.spawnerTouching.clear(); game.elapsed = i;
+      game.touchSpawner(brick);
+      assert.equal(game.items.at(-1).expires, i + 10);
+    }
+    assert.equal(game.items.length, 32);
+    assert.ok(new Set(game.items.map(item => `${item.x}:${item.y}`)).size > 10);
+    const b = game.bounds();
+    for (const item of game.items) {
+      const { x, y } = game.campaignSourceCoordinates((item.x - b.left) / (b.right - b.left), (item.y - b.top) / (b.bottom - b.top));
+      assert.ok(x >= .1 - 1e-8 && y >= .1 - 1e-8 && (.4 * x + y <= .42 + 1e-8 || x + .4 * y <= .42 + 1e-8), `${x}, ${y}`);
+    }
+  }
+});
+
+test('region spawns respect perimeter, water, delayed objects and scrolling visibility', t => {
+  const run = (spawn, extras = {}) => {
+    const game = new Game(() => .37, { customLevel: { ...levelFor(spawn), ...extras }, portrait: true, scale: .5 });
+    game.start();
+    const brick = game.bricks.find(brick => brick.spawner);
+    game.touchSpawner(brick);
+    return { game, brick };
+  };
+  const edge = quad([.08, 0], [.2, 0], [.2, .15], [.08, .15]);
+  const { game: wheel } = run({ kind: 'enemy', type: 'wheel', region: edge });
+  assert.equal(wheel.robots[0].x, wheel.bounds().left);
+  assert.ok(wheel.robots[0].y >= wheel.campaignEventPoint(.2, 0).y && wheel.robots[0].y <= wheel.campaignEventPoint(.08, 0).y);
+
+  const region = quad([.2, .2], [.4, .2], [.4, .4], [.2, .4]);
+  const water = quad([.1, .1], [.3, .1], [.3, .3], [.1, .3]);
+  const { game: octopus } = run({ kind: 'enemy', type: 'robo-octopus-red', region }, { terrains: [{ id: 'pool', type: 'water', nodes: water }] });
+  assert.equal(octopus.inWater(octopus.robots[0]), true);
+  const corner = octopus.campaignEventPoint(.2, .2);
+  assert.ok(octopus.robots[0].x >= corner.x && octopus.robots[0].y <= corner.y);
+
+  const { game: bumper } = run({ kind: 'object', type: 'bumper-red', region });
+  assert.equal(bumper.bumpers.length, 0);
+  assert.equal(bumper.spawnCues.length, 1);
+  assert.ok(bumper.spawnCues[0].x > corner.x && bumper.spawnCues[0].y < corner.y);
+  bumper.update(2);
+  assert.equal(bumper.bumpers.length, 1);
+
+  t.mock.method(console, 'warn');
+  const offscreen = quad([.9, .2], [1, .2], [1, .4], [.9, .4]);
+  const { game, brick } = run({ kind: 'heart', type: 'heart', region: offscreen },
+    { coordinateOrientation: 'landscape', autoscroll: { length: 60, speed: 10, events: [] } });
+  assert.equal(game.healing.length, 0);
+  assert.equal(brick.spawned, false);
+  brick.spawned = true; game.batteries = 1; game.spawnerTouching.clear();
+  game.touchSpawner(brick);
+  assert.equal(game.batteries, 1);
+  assert.equal(console.warn.mock.callCount(), 2);
+});
 
 test('fixed spawn positions validate, round-trip, and snap boundary enemies without changing random spawners', () => {
   const spawn = { kind: 'item', type: 'smiley-cookie', x: .35, y: .4 };
