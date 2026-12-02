@@ -27670,7 +27670,7 @@ const levels = [
     "level": {
       "version": 1,
       "id": "Smash & Grab Stroll",
-      "duration": 120,
+      "duration": 150,
       "goal": 0,
       "heartCost": 20,
       "brickSet": 1,
@@ -27963,14 +27963,14 @@ const levels = [
       "survive": true,
       "autoscroll": {
         "length": 64,
-        "speed": 0.5,
+        "speed": 0.35,
         "events": [
           {
-            "time": 62,
+            "time": 88.6,
             "speed": 0
           },
           {
-            "time": 112,
+            "time": 138,
             "speed": 2
           }
         ]
