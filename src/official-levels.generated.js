@@ -31145,17 +31145,17 @@ const levels = [
           "time": 5,
           "kind": "enemy",
           "type": "wheel",
-          "x": 0.5051286775996561,
+          "x": 0.9650512867759966,
           "y": 0,
-          "shield": "red"
+          "shield": null
         },
         {
           "time": 5,
           "kind": "enemy",
           "type": "wheel",
-          "x": 0.5051286775996561,
+          "x": 0.027516737301148578,
           "y": 1,
-          "shield": "red"
+          "shield": null
         },
         {
           "time": 10,
@@ -31191,7 +31191,7 @@ const levels = [
           "y": 0.11389166944722501
         },
         {
-          "time": 45,
+          "time": 50,
           "kind": "enemy",
           "type": "robo-trash-bin",
           "x": 0.08430071862907684,
@@ -31199,7 +31199,7 @@ const levels = [
           "shield": "green"
         },
         {
-          "time": 45,
+          "time": 50,
           "kind": "enemy",
           "type": "robo-trash-bin",
           "x": 0.9156992813709232,
@@ -31235,7 +31235,7 @@ const levels = [
           "keysRequired": 2
         },
         {
-          "time": 45,
+          "time": 50,
           "kind": "weapon",
           "type": "hammer-silver",
           "x": 0.23978871076715189,
@@ -31255,7 +31255,7 @@ const levels = [
           "lifetime": 12
         },
         {
-          "time": 55,
+          "time": 60,
           "kind": "food",
           "type": "B",
           "x": 0.4874393464774891,
@@ -31268,7 +31268,7 @@ const levels = [
           "lifetime": 7
         },
         {
-          "time": 55,
+          "time": 60,
           "kind": "item",
           "type": "battery",
           "x": 0.7881579755543271,
@@ -31281,7 +31281,7 @@ const levels = [
           }
         },
         {
-          "time": 70,
+          "time": 75,
           "kind": "enemy",
           "type": "ram",
           "x": 0.25747804188931883,
@@ -31295,7 +31295,7 @@ const levels = [
           "shield": null
         },
         {
-          "time": 75,
+          "time": 80,
           "kind": "weapon",
           "type": "hammer-silver",
           "x": 0.7881579755543271,
@@ -31310,7 +31310,7 @@ const levels = [
           "shield": null
         },
         {
-          "time": 75,
+          "time": 80,
           "kind": "food",
           "type": "B",
           "x": 0.16903138627848413,
@@ -31321,6 +31321,20 @@ const levels = [
             "size": 0.25
           },
           "lifetime": 7
+        },
+        {
+          "time": 110,
+          "kind": "enemy",
+          "type": "ram",
+          "x": 0.7527793133099933,
+          "y": 0.7225002780558336,
+          "group": {
+            "shape": "line",
+            "count": 2,
+            "size": 0.5,
+            "angle": 135
+          },
+          "shield": null
         }
       ],
       "terrains": [
@@ -31423,7 +31437,7 @@ const levels = [
           },
           {
             "speaker": "koshi",
-            "text": "I hear toaster and water also don't mix very well either though?",
+            "text": "I hear toasters and water also don't mix very well either though?",
             "actors": [
               {
                 "character": "koshi",
