@@ -45,6 +45,46 @@ test('patterned food keeps its shape but the whole pattern avoids other pickups'
   }
 });
 
+const terrain = (type, left, top, right, bottom) => ({
+  id: type, type, nodes: [[left, top], [right, top], [right, bottom], [left, bottom]].map(([x, y]) => ({ x, y })),
+});
+
+test('scheduled random pickups avoid water and lava without moving fixed placements', () => {
+  for (const hazard of ['water', 'lava']) {
+    const game = new Game(() => .5, { customLevel: { ...blank,
+      terrains: [terrain(hazard, .3, .3, .7, .7)],
+      events: [
+        { time: 0, kind: 'item', type: 'battery', x: .5, y: .5 },
+        { time: 1, kind: 'item', type: 'stopwatch', random: true },
+        { time: 1, kind: 'item', type: 'eggplant', random: true, randomCount: 2 },
+        { time: 1, kind: 'weapon', type: 'bronze', random: true, group: { shape: 'line', count: 2, size: .1 } },
+      ],
+    } });
+    game.start();
+    assert.deepEqual(game.items[0], { ...game.campaignEventPoint(.5, .5), type: 'battery' });
+    assert.equal(game.spawnCues.length, 5);
+    Object.assign(game.cat, game.campaignEventPoint(.85, .85));
+    game.update(1);
+    const pickups = [...game.items, ...game.weapons].filter(item => item.type !== 'battery');
+    assert.equal(pickups.length, 5);
+    assert.ok(pickups.every(item => game.terrainAt(item.x, item.y) === null));
+  }
+});
+
+test('a random timed pickup is skipped when the whole playfield is hazardous', t => {
+  const warn = t.mock.method(console, 'warn');
+  const game = new Game(() => .5, { customLevel: { ...blank,
+    terrains: [terrain('water', 0, 0, 1, 1)],
+    events: [{ time: 1, kind: 'item', type: 'battery', random: true }],
+  } });
+  game.start();
+  assert.equal(game.spawnCues.length, 0);
+  game.elapsed = 1;
+  game.spawnCustomEvents();
+  assert.equal(game.items.length, 0);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
 test('a crowded or constant random source falls back to the roomiest spot without hanging', () => {
   const game = new Game(() => .5, { customLevel: blank });
   game.start();

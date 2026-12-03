@@ -4532,6 +4532,19 @@ class Game {
       console.warn(`Brick ${brick.id + 1}: no valid location in its spawn region for ${spawn.type}.`);
       return false;
     }
+    if (!regionPoint && spawn.x === undefined && ['food', 'weapon', 'item', 'heart'].includes(spawn.kind)) {
+      const pickup = spawn.kind === 'weapon' || spawn.kind === 'item'
+        ? this.createCollectible(time, spawn.type, spawn.lifetime) : this.randomPickupPoint();
+      if (!pickup) return false;
+      if (spawn.kind === 'weapon') this.weapons.push(pickup);
+      else if (spawn.kind === 'item') this.items.push(pickup);
+      else if (spawn.kind === 'heart') this.healing.push(pickup);
+      else this.food.push({ ...pickup, id: this.foodId++, type: spawn.type,
+        born: time, lifetime: spawn.lifetime, expires: time + spawn.lifetime });
+      brick.spawned = true;
+      this.clearBlockedPickups();
+      return;
+    }
     brick.spawned = true;
     if (regionPoint || (spawn.x !== undefined && spawn.y !== undefined)) {
       const event = { ...spawn, time };
@@ -4555,9 +4568,6 @@ class Game {
       for (const enemy of enemies) this.initializeRoboKoshi(enemy, this.elapsed, this.cat);
       this.robots.push(...enemies);
     }
-    else if (spawn.kind === 'heart') this.healing.push(this.randomPickupPoint());
-    else if (spawn.kind === 'weapon') this.weapons.push(this.createCollectible(this.elapsed, spawn.type, spawn.lifetime));
-    else if (spawn.kind === 'item') this.items.push(this.createCollectible(this.elapsed, spawn.type, spawn.lifetime));
     else if (spawn.kind === 'object') {
       const point = this.randomSpawnPoint(this.elapsed + (delayed ? 2 : 0), this.spawnRadius(spawn));
       if (OBJECTS[spawn.type].bumper) {
@@ -4573,8 +4583,6 @@ class Game {
       }
       else this.soccerBalls.push(this.createSoccerBall(point, spawn.type));
     }
-    else this.food.push({ ...this.randomPickupPoint(), id: this.foodId++, type: spawn.type,
-      born: this.elapsed, lifetime: spawn.lifetime, expires: this.elapsed + spawn.lifetime });
     this.clearBlockedPickups();
   }
 
@@ -5133,8 +5141,8 @@ class Game {
     prepare(this.customEvents, this.nextCustom, null, event => this.createCustomSpawn(event), event => event.time);
     prepare(this.level.food, this.nextEvent, 'food', event => this.createFood(event));
     prepare(this.level.enemies, this.nextEnemy, 'enemy', event => this.createEnemies(event));
-    prepare(this.level.weapons, this.nextWeapon, 'weapon', ([time, type, lifetime]) => [this.createCollectible(time, type, lifetime)]);
-    prepare(this.level.items ?? [], this.nextItem, 'item', ([time, type, lifetime]) => [this.createCollectible(time, type, lifetime)]);
+    prepare(this.level.weapons, this.nextWeapon, 'weapon', event => this.createScheduledCollectible(event));
+    prepare(this.level.items ?? [], this.nextItem, 'item', event => this.createScheduledCollectible(event));
     this.clearBlockedPickups();
   }
 
@@ -5153,15 +5161,15 @@ class Game {
     const pending = this.pendingSpawns.get(event);
     this.pendingSpawns.delete(event);
     const items = this.availableSpawns(pending ? pending.items : create(event));
-    if (Array.isArray(event)) {
-      for (const item of items) {
-        if (needsBrickSpawnClearance(item.type) && !this.stampSpawnClear(item)) {
-          Object.assign(item, this.randomStampPoint(SPAWN_SPACING, this.elapsed));
-        }
+    return items.filter(item => {
+      if (Array.isArray(event) && needsBrickSpawnClearance(item.type) && !this.stampSpawnClear(item)) {
+        const point = this.randomStampPoint(SPAWN_SPACING, this.elapsed);
+        if (!point) return false;
+        Object.assign(item, point);
       }
-    }
-    return items.filter(item => !(Object.hasOwn(FOODS, item.type) || Object.hasOwn(ITEMS, item.type)
-      || Object.hasOwn(WEAPONS, item.type)) || this.pickupClear(item));
+      return !(Object.hasOwn(FOODS, item.type) || Object.hasOwn(ITEMS, item.type)
+        || Object.hasOwn(WEAPONS, item.type)) || this.pickupClear(item);
+    });
   }
 
   spawn(event) {
@@ -5177,7 +5185,10 @@ class Game {
       const bounds = this.level.autoscroll ? this.randomSpawnBounds(time, 18)
         : { left: margin, top: margin, right: this.width - margin, bottom: this.height - margin };
       for (let i = 0; i < count; i++) {
-        points.push(this.findRandomSpawnPoint(bounds, [...crowd, ...points], SPAWN_SPACING, point => this.pickupClear(point)));
+        const point = this.findRandomSpawnPoint(bounds, [...crowd, ...points], SPAWN_SPACING,
+          point => this.randomPickupClear(point), { skipIfBlocked: true });
+        if (!point) break;
+        points.push(point);
       }
       return points.map(point => ({ ...point, id: this.foodId++, type, born: time, expires: time + lifetime, lifetime }));
     }
@@ -5215,12 +5226,15 @@ class Game {
     let points = null, bestGap = -Infinity;
     for (let attempt = 0; attempt < 160; attempt++) {
       const candidate = layout(attempt >= 32);
-      if (!candidate.every(point => this.pickupClear(point))) continue;
+      if (!candidate.every(point => this.randomPickupClear(point))) continue;
       const gap = Math.min(...candidate.map(point => nearestGap(point, crowd)));
       if (gap > bestGap) { points = candidate; bestGap = gap; }
       if (gap >= SPAWN_SPACING) break;
     }
-    if (!points) throw new RangeError('No safe food pattern location is available.');
+    if (!points) {
+      console.warn('No safe food pattern location is available.');
+      return [];
+    }
     return points.map(({ x, y }) => ({ id: this.foodId++, x, y, type, born: time, expires: time + lifetime, lifetime }));
   }
 
@@ -5358,9 +5372,9 @@ class Game {
     return result;
   }
 
-  randomSpawnPoint(time = this.elapsed, radius = 18, isSafe = null, spacing = SPAWN_SPACING) {
+  randomSpawnPoint(time = this.elapsed, radius = 18, isSafe = null, spacing = SPAWN_SPACING, options) {
     return this.findRandomSpawnPoint(this.randomSpawnBounds(time, radius),
-      spacing ? this.collectiblePoints() : [], spacing, isSafe);
+      spacing ? this.collectiblePoints() : [], spacing, isSafe, options);
   }
 
   randomBrickRegionPoint(spawn, time) {
@@ -5422,7 +5436,7 @@ class Game {
       if (water && !this.inWater(point)) return false;
       if (enemy) return this.enemySpawnClear({ ...point, type: spawn.type, radius,
         ...(perimeter ? { distance: this.perimeterPosition(point) } : {}) });
-      return (!pickup || this.pickupClear(point)) && (!stamp || this.stampSpawnClear(point, parts));
+      return (!pickup || this.randomPickupClear(point)) && (!stamp || this.stampSpawnClear(point, parts));
     };
     const anchors = pieces.flatMap(({ points }) => [
       ...points.map(([x, y]) => ({ x, y })),
@@ -5433,7 +5447,7 @@ class Game {
       safe, { sample, anchors });
   }
 
-  findRandomSpawnPoint(b, crowd, spacing, isSafe = null, region = null) {
+  findRandomSpawnPoint(b, crowd, spacing, isSafe = null, { sample, anchors = [], skipIfBlocked = false } = {}) {
     if (b.left > b.right || b.top > b.bottom) throw new RangeError('No space is available for this random spawn formation.');
     let best = null, bestGap = -Infinity;
     const consider = point => {
@@ -5443,11 +5457,11 @@ class Game {
       return gap >= spacing;
     };
     for (let attempt = 0; attempt < (spacing ? 160 : 64); attempt++) {
-      const point = region ? region.sample()
+      const point = sample ? sample()
         : { x: b.left + this.random() * (b.right - b.left), y: b.top + this.random() * (b.bottom - b.top) };
       if (consider(point)) return point;
     }
-    if (region) for (const point of region.anchors) if (consider(point)) return point;
+    for (const point of anchors) if (consider(point)) return point;
     // Search the whole area before accepting reduced spacing, even with repeated random values.
     const columns = Math.max(1, Math.ceil((b.right - b.left) / 8));
     const rows = Math.max(1, Math.ceil((b.bottom - b.top) / 8));
@@ -5469,7 +5483,11 @@ class Game {
       }
       return best;
     }
-    if (region) return null;
+    if (sample) return null;
+    if (skipIfBlocked) {
+      console.warn('No safe random pickup spawn location is available.');
+      return null;
+    }
     throw new RangeError('No safe random spawn location is available.');
   }
 
@@ -5483,11 +5501,11 @@ class Game {
   randomStampPoint(spacing = SPAWN_SPACING, time = this.elapsed) {
     const parts = this.brickParts();
     return this.randomSpawnPoint(time, DITTO_STAMP_RADIUS,
-      point => this.stampSpawnClear(point, parts) && this.pickupClear(point), spacing);
+      point => this.stampSpawnClear(point, parts) && this.randomPickupClear(point), spacing, { skipIfBlocked: true });
   }
 
   randomPickupPoint(time = this.elapsed) {
-    return this.randomSpawnPoint(time, 18, point => this.pickupClear(point));
+    return this.randomSpawnPoint(time, 18, point => this.randomPickupClear(point), SPAWN_SPACING, { skipIfBlocked: true });
   }
 
   pointFromRelative(x, y) {
@@ -5613,19 +5631,21 @@ class Game {
       return this.enemySpawnClear({ type: event.type, radius: this.spawnRadius(event), ...position,
         ...(edge ? { distance: this.perimeterPosition(position) } : {}) });
     };
+    const pickup = ['food', 'item', 'weapon'].includes(event.kind);
     if (event.randomCount > 1) {
       if (preview) {
         return Array.from({ length: event.randomCount }, () => ({ ...previewCenter }));
       }
-      const pickup = ['food', 'item', 'weapon'].includes(event.kind);
       const points = [], existing = event.kind === 'enemy' ? this.robots : this.collectiblePoints();
       for (let index = 0; index < event.randomCount; index++) {
         if (event.kind !== 'enemy') {
           const radius = needsBrickSpawnClearance(event.type) ? DITTO_STAMP_RADIUS : this.spawnRadius(event);
           const bounds = this.randomSpawnBounds(event.time, radius);
-          points.push(this.findRandomSpawnPoint(bounds, [...existing, ...points], SPAWN_SPACING,
-            point => (!pickup || this.pickupClear(point))
-              && (!needsBrickSpawnClearance(event.type) || this.stampSpawnClear(point))));
+          const point = this.findRandomSpawnPoint(bounds, [...existing, ...points], SPAWN_SPACING,
+            point => (!pickup || this.randomPickupClear(point))
+              && (!needsBrickSpawnClearance(event.type) || this.stampSpawnClear(point)), { skipIfBlocked: pickup });
+          if (!point) break;
+          points.push(point);
         } else {
           const occupied = [...existing, ...points];
           points.push(this.findRandomSpawnPoint(randomBounds, occupied, 0,
@@ -5639,11 +5659,11 @@ class Game {
       const point = event.random
         ? preview ? previewCenter
           : needsBrickSpawnClearance(event.type) ? this.randomStampPoint(SPAWN_SPACING, event.time)
-            : ['food', 'item', 'weapon'].includes(event.kind) ? this.randomPickupPoint(event.time)
+            : pickup ? this.randomPickupPoint(event.time)
               : event.kind === 'object' ? this.randomSpawnPoint(event.time, this.spawnRadius(event))
                 : this.level.autoscroll ? this.findRandomSpawnPoint(randomBounds, [], 0, enemyClear) : this.randomPoint()
         : this.campaignEventPoint(event.x, event.y);
-      return [snap(point)];
+      return point ? [snap(point)] : [];
     }
     const { shape, count, angle = 0 } = event.group;
     const short = Math.min(width, height, this.viewportWidth - 2 * b.left, this.viewportHeight - 2 * b.top);
@@ -5672,13 +5692,14 @@ class Game {
     if (event.random && !preview) {
       const area = { left: areaBounds.left + reachX, right: areaBounds.right - reachX,
         top: areaBounds.top + reachY, bottom: areaBounds.bottom - reachY };
-      const safe = ['food', 'item', 'weapon'].includes(event.kind)
+      const safe = pickup
         ? point => offsets.every(offset => {
           const position = { x: point.x + offset.x, y: point.y + offset.y };
-          return this.pickupClear(position) && (!needsBrickSpawnClearance(event.type) || this.stampSpawnClear(position));
+          return this.randomPickupClear(position) && (!needsBrickSpawnClearance(event.type) || this.stampSpawnClear(position));
         }) : event.kind === 'enemy' && this.level.autoscroll
           ? point => offsets.every(offset => enemyClear({ x: point.x + offset.x, y: point.y + offset.y })) : null;
-      center = this.findRandomSpawnPoint(area, this.collectiblePoints(), SPAWN_SPACING + size / 2, safe);
+      center = this.findRandomSpawnPoint(area, this.collectiblePoints(), SPAWN_SPACING + size / 2, safe, { skipIfBlocked: pickup });
+      if (!center) return [];
     } else center = previewCenter ?? (event.random ? { x: (areaBounds.left + areaBounds.right) / 2,
       y: (areaBounds.top + areaBounds.bottom) / 2 } : this.campaignEventPoint(event.x, event.y));
     // Keep an explicitly centered formation intact when space near an edge is limited.
@@ -5757,7 +5778,12 @@ class Game {
   }
 
   createCollectible(time, type, lifetime, point = needsBrickSpawnClearance(type) ? this.randomStampPoint(SPAWN_SPACING, time) : this.randomPickupPoint(time)) {
-    return { ...point, type, ...(lifetime == null ? {} : { born: time, lifetime, expires: time + lifetime }) };
+    return point ? { ...point, type, ...(lifetime == null ? {} : { born: time, lifetime, expires: time + lifetime }) } : null;
+  }
+
+  createScheduledCollectible([time, type, lifetime]) {
+    const item = this.createCollectible(time, type, lifetime);
+    return item ? [item] : [];
   }
 
   createSoccerBall(point, type = 'soccer-ball') {
@@ -5912,6 +5938,11 @@ class Game {
     const radius = item.radius ?? 14;
     return this.bumpers.every(bumper => Math.hypot(item.x - bumper.x, item.y - bumper.y) >= bumper.radius + radius - 1e-7)
       && this.obstructions.every(obstruction => obstructionSurface(item.x, item.y, obstruction).gap >= radius - 1e-7);
+  }
+
+  randomPickupClear(point) {
+    return !this.terrains.some(terrain => (terrain.type === 'water' || terrain.type === 'lava') && terrainContains(terrain, point))
+      && this.pickupClear(point);
   }
 
   keyDropPosition(origin, obstruction) {
@@ -6479,7 +6510,8 @@ class Game {
     } else {
       if (enemy.nextSwordAt === null) enemy.nextSwordAt = this.elapsed + 10 + this.random() * 10;
       if (this.elapsed >= enemy.nextSwordAt) {
-        this.weapons.push({ ...this.createCollectible(this.elapsed, 'bronze', null), frogSupply: true });
+        const sword = this.createCollectible(this.elapsed, 'bronze', null);
+        if (sword) this.weapons.push({ ...sword, frogSupply: true });
         enemy.nextSwordAt = null;
       }
     }
@@ -10489,12 +10521,12 @@ class Game {
     while (this.nextEnemy < this.level.enemies.length && this.level.enemies[this.nextEnemy][0] <= this.elapsed + 1e-9) this.spawnEnemies(this.level.enemies[this.nextEnemy++]);
     while (this.nextWeapon < this.level.weapons.length && this.level.weapons[this.nextWeapon][0] <= this.elapsed + 1e-9) {
       const event = this.level.weapons[this.nextWeapon++];
-      this.weapons.push(...this.takeSpawn(event, ([time, type, lifetime]) => [this.createCollectible(time, type, lifetime)]));
+      this.weapons.push(...this.takeSpawn(event, entry => this.createScheduledCollectible(entry)));
     }
     const itemEvents = this.level.items ?? [];
     while (this.nextItem < itemEvents.length && itemEvents[this.nextItem][0] <= this.elapsed + 1e-9) {
       const event = itemEvents[this.nextItem++];
-      this.items.push(...this.takeSpawn(event, ([time, type, lifetime]) => [this.createCollectible(time, type, lifetime)]));
+      this.items.push(...this.takeSpawn(event, entry => this.createScheduledCollectible(entry)));
     }
     for (const [event, pending] of this.pendingSpawns) {
       if (pending.kind === 'heart' && pending.time <= this.elapsed + 1e-9) {
@@ -10744,7 +10776,8 @@ class Game {
     });
     while (this.score >= this.nextHeart) {
       const event = { time: this.elapsed + 1 };
-      this.pendingSpawns.set(event, { kind: 'heart', time: event.time, items: [this.randomPickupPoint(event.time)] });
+      const point = this.randomPickupPoint(event.time);
+      if (point) this.pendingSpawns.set(event, { kind: 'heart', time: event.time, items: [point] });
       this.nextHeart += this.level.heartCost;
     }
     if (terrainHit) {

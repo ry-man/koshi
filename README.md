@@ -1924,6 +1924,10 @@ given a separate random position; it cannot be combined with a formation:
   "randomCount": 4, "shield": "green" }
 ```
 
+Random pickup centers avoid water and lava, including every member of a random
+formation. If no valid placement is found, the pickup or formation does not
+spawn. Fixed placements are unchanged.
+
 Cat Block consistency checks count every member of grouped or independently
 randomized pickups, carriers and chests, so repeated placements cannot bypass
 the one-Cat-Block limit. Grouped keys and key carriers contribute their full
@@ -2954,8 +2958,9 @@ mutually exclusive.
 
 Each activation rolls a new spawn center inside the region, subject to normal
 placement rules. For perimeter enemies the region must touch the playable
-edge, for Robo Octopuses it must overlap water, and on scrolling levels the
-spawn must remain on screen. If no valid point is available, nothing spawns and
+edge, for Robo Octopuses it must overlap water, and for pickups the spawn center
+must be outside water and lava. On scrolling levels the spawn must remain on
+screen. If no valid point is available, nothing spawns and
 the brick can be tried again without spending a Battery.
 
 Spawner types:

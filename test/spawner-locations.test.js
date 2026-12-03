@@ -131,6 +131,38 @@ test('fixed spawn positions validate, round-trip, and snap boundary enemies with
   assert.deepEqual(validateCustomLevel(levelFor(random)).brickTypes[0].spawner, random);
 });
 
+test('pickup spawners avoid hazards in both layouts and do not spend a Battery on a blocked region', t => {
+  const warn = t.mock.method(console, 'warn');
+  const region = quad([.2, .2], [.8, .2], [.8, .8], [.2, .8]);
+  const hazard = quad([.2, .2], [.6, .2], [.6, .8], [.2, .8]);
+  for (const portrait of [false, true]) {
+    for (const [type, spawnRegion] of [['water', region], ['water', undefined], ['lava', hazard]]) {
+      const spawn = { kind: 'item', type: 'smiley-cookie', region: spawnRegion, initiallyActive: false };
+      const game = new Game(() => .5, { portrait, customLevel: { ...levelFor(spawn),
+        coordinateOrientation: 'landscape', terrains: [{ id: type, type, nodes: hazard }],
+      } });
+      game.start();
+      game.batteries = 1;
+      game.touchSpawner(game.bricks.find(brick => brick.spawner));
+      if (type === 'water') {
+        assert.equal(game.items.length, 1);
+        const { x, y } = game.items[0];
+        assert.equal(game.terrainAt(x, y), null);
+        if (spawnRegion) {
+          const b = game.bounds();
+          const source = game.campaignSourceCoordinates((x - b.left) / (b.right - b.left), (y - b.top) / (b.bottom - b.top));
+          assert.ok(source.x > .6 && source.x <= .8 + 1e-8 && source.y >= .2 - 1e-8 && source.y <= .8 + 1e-8);
+        }
+        assert.equal(game.batteries, 0);
+      } else {
+        assert.equal(game.items.length, 0);
+        assert.equal(game.batteries, 1);
+      }
+    }
+  }
+  assert.equal(warn.mock.callCount(), 2);
+});
+
 test('every fixed-location spawn uses the chosen position and initializes attributes at activation time in both layouts', () => {
   const cases = [
     ['food', 'H', 'food', { lifetime: 15 }],
