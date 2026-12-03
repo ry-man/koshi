@@ -2330,6 +2330,15 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) fail(`${name} must be a number from ${min} to ${max}.`);
     return v;
   };
+  const spawnRegion = (region, label) => {
+    if (!Array.isArray(region) || region.length !== 4) fail(`${label} needs four vertices.`);
+    const nodes = Array.from(region, (node, index) => ({
+      x: number(node?.x, 0, 1, `${label} vertex ${index + 1} X`),
+      y: number(node?.y, 0, 1, `${label} vertex ${index + 1} Y`),
+    }));
+    if (!spawnRegionTriangles(nodes).length) fail(`${label} must be a nondegenerate, non-crossing quadrilateral.`);
+    return nodes;
+  };
   const shield = (item, result, name) => {
     if (item.shield === undefined) return;
     if (item.kind !== 'enemy' || (item.shield !== null && !Object.hasOwn(SHIELDS, item.shield))) fail(`${name} has an invalid enemy shield.`);
@@ -2491,6 +2500,10 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
     }
     const result = { time, ...(spawnPercent === undefined ? {} : { spawnPercent }), kind: event.kind, type: event.type, ...(random ? { random: true } : { x, y }),
       ...(group ? { group } : {}), ...(randomCount === undefined ? {} : { randomCount }) };
+    if (event.region !== undefined) {
+      if (!random) fail(`${name} spawn region requires a random location.`);
+      result.region = spawnRegion(event.region, `${name} spawn region`);
+    }
     shield(event, result, name);
     crabDirection(event, result, name);
     if (isBossType(event.type) && (group || randomCount || event.shield)) fail(`${name}: a boss must be a single, unshielded enemy.`);
@@ -2678,13 +2691,7 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
           if (spawn.region !== undefined) {
             const label = `Brick override ${i + 1} spawn region`;
             if (spawn.x !== undefined || spawn.y !== undefined) fail(`${label} cannot be combined with a fixed location.`);
-            if (!Array.isArray(spawn.region) || spawn.region.length !== 4) fail(`${label} needs four vertices.`);
-            const nodes = Array.from(spawn.region, (node, index) => ({
-              x: number(node?.x, 0, 1, `${label} vertex ${index + 1} X`),
-              y: number(node?.y, 0, 1, `${label} vertex ${index + 1} Y`),
-            }));
-            if (!spawnRegionTriangles(nodes).length) fail(`${label} must be a nondegenerate, non-crossing quadrilateral.`);
-            override.spawner.region = nodes;
+            override.spawner.region = spawnRegion(spawn.region, label);
           }
           if (spawn.x !== undefined || spawn.y !== undefined) {
             override.spawner.x = number(spawn.x, 0, 1, `Brick override ${i + 1} spawn X`);
@@ -4527,7 +4534,7 @@ class Game {
     }
     const time = this.elapsed;
     const delayed = spawn.kind === 'object' && (OBJECTS[spawn.type].obstruction || OBJECTS[spawn.type].bumper);
-    const regionPoint = spawn.region ? this.randomBrickRegionPoint(spawn, time + (delayed ? 2 : 0)) : null;
+    const regionPoint = spawn.region ? this.randomRegionPoint(spawn, time + (delayed ? 2 : 0)) : null;
     if (spawn.region && !regionPoint) {
       console.warn(`Brick ${brick.id + 1}: no valid location in its spawn region for ${spawn.type}.`);
       return false;
@@ -5377,7 +5384,7 @@ class Game {
       spacing ? this.collectiblePoints() : [], spacing, isSafe, options);
   }
 
-  randomBrickRegionPoint(spawn, time) {
+  randomRegionPoint(spawn, time, { offsets, points = [], spacing } = {}) {
     const enemy = spawn.kind === 'enemy';
     const perimeter = enemy && ['wheel', 'snake', 'robo-cow'].includes(spawn.type);
     const water = enemy && isOctopusType(spawn.type);
@@ -5430,7 +5437,7 @@ class Game {
       return pointAt(points, u, v);
     };
     const parts = stamp ? this.brickParts() : null;
-    const safe = point => {
+    const safeMember = point => {
       if (point.x < left || point.x > right || point.y < top || point.y > bottom || !terrainContains({ nodes }, point)) return false;
       if (perimeter && point.x !== board.left && point.x !== board.right && point.y !== board.top && point.y !== board.bottom) return false;
       if (water && !this.inWater(point)) return false;
@@ -5438,13 +5445,22 @@ class Game {
         ...(perimeter ? { distance: this.perimeterPosition(point) } : {}) });
       return (!pickup || this.randomPickupClear(point)) && (!stamp || this.stampSpawnClear(point, parts));
     };
+    const safe = point => (!enemy || !points.length || nearestGap(point, points) > 1)
+      && (offsets ? offsets.every(offset => safeMember({ x: point.x + offset.x, y: point.y + offset.y })) : safeMember(point));
     const anchors = pieces.flatMap(({ points }) => [
       ...points.map(([x, y]) => ({ x, y })),
       pointAt(points, points.length === 2 ? .5 : 1 / 3, 1 / 3),
     ]);
     if (water) for (const terrain of this.waterTerrains()) anchors.push(...terrain.path.nodes);
-    return this.findRandomSpawnPoint(bounds, enemy ? [] : this.collectiblePoints(), enemy ? 0 : SPAWN_SPACING,
+    const crowd = enemy ? [] : [...this.collectiblePoints(), ...points];
+    return this.findRandomSpawnPoint(bounds, crowd, spacing ?? (enemy ? 0 : SPAWN_SPACING),
       safe, { sample, anchors });
+  }
+
+  spawnRegionPreviewPoint(region) {
+    const triangle = spawnRegionTriangles(region)[0];
+    return this.campaignEventPoint(triangle.reduce((sum, node) => sum + node.x, 0) / 3,
+      triangle.reduce((sum, node) => sum + node.y, 0) / 3);
   }
 
   findRandomSpawnPoint(b, crowd, spacing, isSafe = null, { sample, anchors = [], skipIfBlocked = false } = {}) {
@@ -5599,11 +5615,12 @@ class Game {
   customEventPoints(event, { preview = false } = {}) {
     if (event.track) return [this.trackEventPoint(event)];
     const b = this.bounds(), width = b.right - b.left, height = b.bottom - b.top;
-    const randomBounds = event.random
+    const randomBounds = event.random && !event.region
       ? this.randomSpawnBounds(event.time, needsBrickSpawnClearance(event.type) ? DITTO_STAMP_RADIUS : this.spawnRadius(event), preview ? 0 : 1)
       : b;
     const camera = preview && event.random ? this.camera(event.time) : null;
-    const previewCenter = camera ? { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 } : null;
+    const previewCenter = preview && event.region ? this.spawnRegionPreviewPoint(event.region)
+      : camera ? { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 } : null;
     const edge = event.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(event.type);
     const snap = point => {
       if (!edge || (preview && event.random)) return point;
@@ -5632,6 +5649,17 @@ class Game {
         ...(edge ? { distance: this.perimeterPosition(position) } : {}) });
     };
     const pickup = ['food', 'item', 'weapon'].includes(event.kind);
+    if (event.region && !event.group && !preview) {
+      const points = [];
+      const count = event.randomCount ?? 1;
+      const existing = event.kind === 'enemy' && count > 1 ? this.robots : [];
+      for (let i = 0; i < count; i++) {
+        const point = this.randomRegionPoint(event, event.time, { points: [...existing, ...points] });
+        if (!point) break;
+        points.push(point);
+      }
+      return points;
+    }
     if (event.randomCount > 1) {
       if (preview) {
         return Array.from({ length: event.randomCount }, () => ({ ...previewCenter }));
@@ -5688,6 +5716,11 @@ class Game {
     });
     const reachX = Math.max(...offsets.map(point => Math.abs(point.x)));
     const reachY = Math.max(...offsets.map(point => Math.abs(point.y)));
+    if (event.region && !preview) {
+      const center = this.randomRegionPoint(event, event.time, { offsets,
+        spacing: event.kind === 'enemy' ? 0 : SPAWN_SPACING + size / 2 });
+      return center ? offsets.map(offset => ({ x: center.x + offset.x, y: center.y + offset.y })) : [];
+    }
     let center;
     if (event.random && !preview) {
       const area = { left: areaBounds.left + reachX, right: areaBounds.right - reachX,
@@ -5711,7 +5744,11 @@ class Game {
 
   createCustomSpawn(event) {
     if (this.catBlockCollected && event.kind === 'item' && this.isCatBlockSource(event)) return [];
-    return this.customEventPoints(event).flatMap(point => this.createCustomEntity(event, point));
+    const points = this.customEventPoints(event);
+    if (event.region && points.length < (event.group?.count ?? event.randomCount ?? 1)) {
+      console.warn(`Event at ${event.time}s: not enough valid locations in its spawn region for ${event.type}.`);
+    }
+    return points.flatMap(point => this.createCustomEntity(event, point));
   }
 
   createCustomEntity(event, point) {
@@ -5772,7 +5809,7 @@ class Game {
     if (isBossType(event.type)) {
       if (event.type === 'tom-frog') this.initializeFrog(enemy);
       else this.initializeBoss(enemy);
-      if (event.random && this.level.autoscroll) Object.assign(enemy, point);
+      if (event.region || (event.random && this.level.autoscroll)) Object.assign(enemy, point);
     }
     return [enemy];
   }

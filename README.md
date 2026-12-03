@@ -1892,8 +1892,8 @@ Wheel, Snake and Robo Cow members each snap to the nearest edge, which can
 change the formation's shape. On autoscrolling levels, all random placements,
 including enemies and independent copies, use the viewport at their spawn time
 and stay visible for at least one second. Perimeter enemies snap only to visible
-board edges, and random formations shrink uniformly to fit that viewport.
-The editor centers random-spawn markers on the screen at their spawn time,
+board edges, and unrestricted random formations shrink uniformly to fit that
+viewport. The editor centers unrestricted random-spawn markers on the screen at their spawn time,
 including in scrolling levels. Independent random copies share that center;
 line and circle previews remain centered formations. Random perimeter enemies
 are also shown at the center in the editor, not snapped to an edge.
@@ -1902,7 +1902,19 @@ which are selected once per spawn warning and
 reused when the event appears. Dragging or nudging a random marker changes its
 event to a fixed location. Only single fixed events can connect to brick spawners.
 
+Choose **Location: Random within a region** to constrain a random event to a
+four-vertex area. Select the event to see its region, then drag the four handles
+or focus them and use the arrow keys. The region starts at the playable area's
+corners. Deselect the event to hide its region, or choose **Random** to remove
+the constraint. Its preview marker is anchored inside the region. On scrolling
+boards, spawns must also be visible at their
+scheduled time. Each independent copy must land inside the region, and a
+formation only spawns if all of its members fit. The game skips placements
+with no valid position rather than spawning outside the region.
+
 JSON represents random locations with `"random": true` instead of `x` and `y`.
+An optional `region` array holds four `{ "x": ..., "y": ... }` vertices in
+boundary order, with normalized coordinates from 0 to 1.
 Optional `group` holds `shape` (`"line"` or `"circle"`), `count`, optional
 `size` (0.001–1 of the shorter playable dimension) and an optional line `angle`
 (0–360 degrees). Omitting `group` preserves individual placement behavior:

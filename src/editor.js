@@ -878,8 +878,10 @@ function readEvent() {
     event.keysRequired = Number($('#event-keys-required').value || $('#event-keys-required').placeholder || 1);
   }
   if (event.kind === 'object' && OBJECTS[event.type]?.obstruction) Object.assign(event, readObstructionFields('event'));
-  if ($('#event-location').value === 'random') {
+  const location = $('#event-location').value;
+  if (location === 'random' || location === 'region') {
     event.random = true; delete event.x; delete event.y;
+    if (location === 'region') event.region = defaultSpawnRegion();
   }
   if ($('#event-formation').value !== 'single') {
     event.group = { shape: $('#event-formation').value, count: Number($('#event-count-input').value) };
@@ -896,6 +898,10 @@ function readEvent() {
   return event;
 }
 
+function defaultSpawnRegion() {
+  return [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+}
+
 function updateEventPlacement() {
   const shape = $('#event-formation').value;
   const grouped = shape === 'line' || shape === 'circle';
@@ -906,7 +912,8 @@ function updateEventPlacement() {
   $('#event-group-angle').disabled = shape !== 'line';
   $('#event-group-angle').required = shape === 'line';
   $('#event-size-label').textContent = shape === 'circle' ? 'Diameter (%)' : 'Length (%)';
-  const random = $('#event-location').value === 'random';
+  const location = $('#event-location').value;
+  const random = location === 'random' || location === 'region';
   $('#event-position').hidden = random;
   const randomCountEnabled = random && shape === 'single';
   $('#event-random-count-label').hidden = !randomCountEnabled;
@@ -921,7 +928,8 @@ function updateEventPlacement() {
 function updateEventTrigger() {
   const position = $('#event-trigger').value === 'position';
   const option = $('#event-trigger').querySelector('option[value="position"]');
-  if (option) option.disabled = $('#event-location').value === 'random';
+  const location = $('#event-location').value;
+  if (option) option.disabled = location === 'random' || location === 'region';
   $('#event-trigger-label').hidden = !level.autoscroll;
   $('#event-trigger').disabled = !level.autoscroll;
   $('#event-spawn-percent-label').hidden = !position;
@@ -1006,7 +1014,7 @@ function populateEventForm() {
     if ($(id).value === '' && (id !== '#event-lifetime' || $('#event-kind').value === 'food')) $(id).value = fallback;
   }
   for (const [id, values] of [
-    ['#event-location', items.map(event => event.random ? 'random' : 'fixed')],
+    ['#event-location', items.map(event => event.region ? 'region' : event.random ? 'random' : 'fixed')],
     ['#event-formation', items.map(event => event.group?.shape ?? 'single')],
   ]) {
     $(id).querySelector('option[value=""]')?.remove();
@@ -2909,22 +2917,18 @@ function renderSpawnRegions(draft = null) {
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${previewGame.width} ${previewGame.height}`);
   svg.setAttribute('preserveAspectRatio', 'none');
-  const regions = brickEditRegions(previewGame.bricks);
-  for (const brick of previewGame.bricks) {
-    if (brick.absorbedBy !== null || !brick.spawner?.region) continue;
-    const key = regionKey(regions.get(brick.id));
-    if (!selectedBricks.has(key)) continue;
-    const spawn = draft?.spawnKey === key ? draft.spawn : brick.spawner;
+  const renderRegion = (key, source, label, editable) => {
+    const spawn = draft?.spawnKey === key ? draft.spawn : source;
     const points = spawn.region.map(({ x, y }) => previewGame.campaignEventPoint(x, y));
     const polygon = document.createElementNS(ns, 'polygon');
     polygon.setAttribute('points', points.map(({ x, y }) => `${x},${y}`).join(' '));
     svg.append(polygon);
-    if (readOnly() || immutableBrick(brick.kind)) continue;
+    if (readOnly() || !editable) return;
     points.forEach(({ x, y }, index) => {
       const handle = document.createElementNS(ns, 'circle');
       for (const [name, value] of Object.entries({ cx: x, cy: y, r: 8, class: 'spawn-region-vertex',
         tabindex: 0, 'data-spawn-key': key, 'data-vertex': index, role: 'button',
-        'aria-label': `Brick ${brick.id + 1} spawn region vertex ${index + 1}` })) handle.setAttribute(name, value);
+        'aria-label': `${label} spawn region vertex ${index + 1}` })) handle.setAttribute(name, value);
       handle.addEventListener('pointerdown', event => {
         if (event.button !== 0 || gesture) return;
         event.preventDefault(); event.stopPropagation();
@@ -2939,6 +2943,16 @@ function renderSpawnRegions(draft = null) {
       });
       svg.append(handle);
     });
+  };
+  const regions = brickEditRegions(previewGame.bricks);
+  for (const brick of previewGame.bricks) {
+    if (brick.absorbedBy !== null || !brick.spawner?.region) continue;
+    const key = regionKey(regions.get(brick.id));
+    if (selectedBricks.has(key)) renderRegion(key, brick.spawner, `Brick ${brick.id + 1}`, !immutableBrick(brick.kind));
+  }
+  for (const index of selectedEvents) {
+    const event = level.events[index];
+    if (event?.region) renderRegion(`event:${index}`, event, `Event ${index + 1}`, true);
   }
 }
 
@@ -2952,7 +2966,14 @@ function moveSpawnRegionVertex(spawn, index, delta) {
 
 function finishSpawnRegionEdit(key, index, spawn) {
   if (spawn) {
-    attempt(() => saveSpawnTemplate(key, spawn));
+    attempt(() => {
+      if (!key.startsWith('event:')) return saveSpawnTemplate(key, spawn);
+      if (readOnly()) return;
+      const eventIndex = Number(key.slice('event:'.length));
+      const events = level.events.map((event, i) => i === eventIndex ? spawn : event);
+      level = validateDraft({ ...level, events });
+      markChanged();
+    });
     renderBoard();
   } else renderSpawnRegions();
   $('#spawn-regions').querySelector(`[data-spawn-key="${key}"][data-vertex="${index}"]`)?.focus({ preventScroll: true });
@@ -3062,6 +3083,7 @@ function moveEvent(index, x, y) {
   if (!event.group && event.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(event.type)) point = snapWheel(point.x, point.y);
   delete event.random;
   delete event.randomCount;
+  delete event.region;
   Object.assign(event, point);
 }
 
@@ -3076,9 +3098,11 @@ function pointerPosition(event) {
 function eventPlacementPosition(event) {
   if (!event.random) return { x: event.x ?? .5, y: event.y ?? .5 };
   const camera = previewGame.camera(event.time), bounds = previewGame.bounds();
+  const point = event.region ? previewGame.spawnRegionPreviewPoint(event.region)
+    : { x: camera.x + camera.width / 2, y: camera.y + camera.height / 2 };
   return previewGame.campaignSourceCoordinates(
-    (camera.x + camera.width / 2 - bounds.left) / (bounds.right - bounds.left),
-    (camera.y + camera.height / 2 - bounds.top) / (bounds.bottom - bounds.top));
+    (point.x - bounds.left) / (bounds.right - bounds.left),
+    (point.y - bounds.top) / (bounds.bottom - bounds.top));
 }
 
 function sourcePlacementBounds() {
@@ -3629,7 +3653,7 @@ function saveBrick(event) {
       if (entry.spawner && id === 'brick-spawn-region') {
         if ($('#brick-spawn-region').checked) {
           delete entry.spawner.x; delete entry.spawner.y;
-          entry.spawner.region ??= [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+          entry.spawner.region ??= defaultSpawnRegion();
         } else delete entry.spawner.region;
       }
       const editedSurface = id === 'brick-portal-color' ? 'portal' : id === 'brick-spawn-item' ? 'spawner'
@@ -3864,7 +3888,10 @@ function applyToSelected() {
     if (x !== null) next.x = x / 100;
     if (y !== null) next.y = y / 100;
     if (touched.has('#event-location') && value('#event-location') !== MIXED) {
-      if (value('#event-location') === 'random') { next.random = true; delete next.x; delete next.y; }
+      const location = value('#event-location');
+      if (location === 'region') next.region ??= defaultSpawnRegion();
+      else delete next.region;
+      if (location === 'random' || location === 'region') { next.random = true; delete next.x; delete next.y; }
       else { delete next.random; delete next.randomCount; next.x ??= .5; next.y ??= .5; }
     }
     if (touched.has('#event-formation') && value('#event-formation') !== MIXED) {
@@ -4053,8 +4080,10 @@ function resizeLevel(length) {
     }
   };
   const events = level.events.map((event, index) => {
-    if (event.random) return event;
     const label = `Event ${index + 1}`;
+    if (event.region) return { ...event, region: event.region.map(node =>
+      wallEnemy({ ...event, ...node }) ? node : point(node, `${label} spawn region vertex`)) };
+    if (event.random) return event;
     const movingWall = wallEnemy(event);
     if (!movingWall) {
       point(event, label);
