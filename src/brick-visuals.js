@@ -1597,7 +1597,7 @@ function drawSoccerBallFace(ctx, ball, drawContent) {
     drawChaosSunburst(ctx, radius * .62);
   } else if (coated) {
     ctx.rotate(ball.angle ?? 0);
-    drawSoccerPanels(ctx, radius, 5, replicant ? '#52667320' : '#20293642', replicant ? '#52667350' : '#20293691');
+    drawSoccerPanels(ctx, radius, 5, replicant ? '#40454a80' : '#20293642', replicant ? '#52667350' : '#20293691');
     if (replicant) {
       ctx.scale(radius / 23, radius / 23);
       ctx.translate(0, -1);

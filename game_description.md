@@ -726,7 +726,7 @@ pickup range; contained treasure chests require one key. Pause freezes the
 fragments, and restarting restores the authored cases. The guide and a standalone
 practice cover Item Cases; existing campaign levels are unchanged.
 
-**Replicant Balls** come in normal and jumbo sizes, with a copy icon and subtle
+**Replicant Balls** come in normal and jumbo sizes, with a copy icon and grey
 rotating pentagonal panels under a glossy white and light-grey coating.
 They behave like ordinary soccer balls until they collide with another ball,
 then copy its type, current size, and any remaining fuse, yarn hits, or contained
