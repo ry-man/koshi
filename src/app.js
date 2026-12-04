@@ -104,7 +104,7 @@ function drawCutsceneAccessories(character, accessories, time) {
     ram: [0, -20], bucket: [0, -10], ball: [0, -19], jackolantern: [0, -18],
     snake: [0, -19], goalie: [0, -27], striker: [0, -27], 'robo-koshi': [0, -22],
     'robo-snail': [0, -27], 'robo-fly': [0, -22], 'robo-cow': [11, -25], 'robo-unicorn': [0, -27],
-    'robo-crab': [0, -7], 'robo-love-bug': [0, -31], 'robo-trash-bin': [0, -16],
+    'robo-crab': [0, -7], 'robo-love-bug': [0, -31], 'robo-trash-bin': [0, -16], 'robo-star': [0, -38],
   }[character] ?? [0, -20];
   for (const accessory of accessories ?? []) {
     if (accessory === 'sunglasses') {
@@ -1799,7 +1799,7 @@ function selectTutorial(index) {
   document.querySelector('#tutorial-next').textContent = index === LESSONS.length - 1 ? 'Finish tutorial' : 'Next';
   document.querySelector('#tutorial-sword-label').hidden = ![
     'mouse', 'wheel', 'goalie', 'striker', 'robo-snail', 'robo-trash-bin', 'robo-moon', 'robo-sharpshooter', 'robo-cat-lady', 'robo-crab', 'robo-octopus-red', 'robo-octopus-blue', 'robo-cow', 'robo-unicorn', 'robo-koshi',
-    'ram', 'bucket', 'ball', 'jackolantern', 'snake', 'objectives', 'anvil',
+    'ram', 'bucket', 'ball', 'jackolantern', 'snake', 'objectives', 'anvil', 'robo-star',
   ].includes(tutorial.lesson.id);
   makeBrickButtons();
   displayedState = null;
@@ -5504,6 +5504,10 @@ function drawRobotBody(enemy, deathProgress = null, damageColor = null, terrains
   }
   if (enemy.type === 'robo-moon') {
     drawRoboMoon(enemy, deathProgress, damageColor);
+    ctx.restore(); return;
+  }
+  if (enemy.type === 'robo-star') {
+    globalThis.KoshiBrickVisuals.drawRoboStar(ctx, enemy, damageColor, deathProgress);
     ctx.restore(); return;
   }
   if (enemy.type === 'robo-trash-bin') {

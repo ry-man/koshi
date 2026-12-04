@@ -1971,7 +1971,7 @@ counts toward chest requirements.
 Food types are `S`, `P`, `B`, `C`, `L`, `F`, `H`; enemy types are `mouse`,
 `wheel`, `ram`, `bucket`, `ball`, `jackolantern`, `snake`, `goalie`, `striker`,
 `robo-koshi`, `robo-snail`, `robo-cow`, `robo-unicorn`, `robo-crab`,
-`robo-octopus-red`, `robo-octopus-blue`, `robo-love-bug`; weapon types are `wood`,
+`robo-octopus-red`, `robo-octopus-blue`, `robo-love-bug`, `robo-star`; weapon types are `wood`,
 `bronze`, `silver`, `gold`, `hammer-bronze`, `hammer-silver`, and `hammer-gold`.
 Item types (`kind: "item"`) include `cat-block`, `key`, and `treasure-chest` as
 well as the power-ups. Enemy events can carry any item by setting

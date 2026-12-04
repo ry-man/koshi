@@ -477,6 +477,10 @@ function drawPortrait(ctx, character, speaking, time) {
       }
     }
     box('#1d262c', 14, 19, 5, talking ? 6 : 4);
+  } else if (character === 'robo-star') {
+    ctx.save(); ctx.translate(16, 20); ctx.scale(.46, .46);
+    globalThis.KoshiBrickVisuals.drawRoboStar(ctx, { age: time, blink, speaking: talking });
+    ctx.restore();
   } else if (character === 'robo-moon') {
     for (let y = 2; y < 31; y++) for (let x = 1; x < 30; x++) {
       if ((x - 16) ** 2 + (y - 16) ** 2 <= 14 ** 2
@@ -964,7 +968,7 @@ class CutscenePlayer {
       ctx.translate(position.x, position.y);
       // Counter the stage's aspect-ratio scaling so gameplay characters stay round.
       ctx.scale(baseScale * height / width * 960 / 540, baseScale);
-      const base = { koshi: 23, tom: 46, mouse: 19, wheel: 24, ram: 19, bucket: 21, ball: 19, jackolantern: 20, snake: 19, goalie: 39, 'robo-koshi': 23, 'robo-snail': 24, 'robo-fly': 20, 'robo-cow': 29, 'robo-unicorn': 33, 'robo-crab': 27, 'robo-love-bug': 25, 'robo-trash-bin': 23, boss: 40, 'tom-frog': 46 }[actor.character];
+      const base = { koshi: 23, tom: 46, mouse: 19, wheel: 24, ram: 19, bucket: 21, ball: 19, jackolantern: 20, snake: 19, goalie: 39, 'robo-koshi': 23, 'robo-snail': 24, 'robo-fly': 20, 'robo-cow': 29, 'robo-unicorn': 33, 'robo-crab': 27, 'robo-love-bug': 25, 'robo-trash-bin': 23, 'robo-star': 25, boss: 40, 'tom-frog': 46 }[actor.character];
       ctx.fillStyle = '#0005'; ctx.beginPath(); ctx.ellipse(actor.character === 'tom' ? -7 : 0,
         base, snake ? 13 : 30, 7, 0, 0, Math.PI * 2); ctx.fill();
       ctx.translate(0, walking ? -Math.abs(Math.sin(animationTime * 14)) * 4

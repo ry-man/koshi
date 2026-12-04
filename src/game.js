@@ -359,6 +359,12 @@ CHARACTERS['robo-sharpshooter'] = 'Robo Sharpshooter';
 CHARACTERS['robo-cat-lady'] = 'Robo Cat Lady';
 CHARACTERS['robo-octopus-red'] = 'Red Robo Octopus';
 CHARACTERS['robo-octopus-blue'] = 'Blue Robo Octopus';
+CHARACTERS['robo-star'] = 'Robo Star';
+const ROBO_STAR_PHASES = ['float', 'implode', 'hole', 'reform'];
+const ROBO_STAR_DURATIONS = { float: 4, implode: .45, hole: 5, reform: .55 };
+const ROBO_STAR_PULL = 150_000;
+const ROBO_STAR_MAX_SPEED = SPEED * 4.5;
+const roboStarAnchored = enemy => enemy.type === 'robo-star' && !!enemy.starState && enemy.starState !== 'float';
 const isBossType = type => type === 'boss' || type === 'tom-frog';
 const isOctopusType = type => type === 'robo-octopus-red' || type === 'robo-octopus-blue';
 const frogAirborne = enemy => enemy.type === 'tom-frog' && ['jump-up', 'jump-track', 'jump-fall'].includes(enemy.state);
@@ -2555,7 +2561,7 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
         fail(`${name} group center must leave room for its formation inside the playable area.`);
       }
     }
-    const types = { food: FOODS, enemy: { mouse: true, wheel: true, ram: true, bucket: true, ball: true, jackolantern: true, snake: true, goalie: true, striker: true, 'robo-koshi': true, 'robo-snail': true, 'robo-fly': true, 'robo-cow': true, 'robo-unicorn': true, 'robo-crab': true, 'robo-love-bug': true,     'robo-trash-bin': true, 'robo-moon': true, 'robo-sharpshooter': true, 'robo-cat-lady': true, 'robo-octopus-red': true, 'robo-octopus-blue': true, boss: true, 'tom-frog': true }, weapon: WEAPONS, item: ITEMS, object: OBJECTS };
+    const types = { food: FOODS, enemy: { mouse: true, wheel: true, ram: true, bucket: true, ball: true, jackolantern: true, snake: true, goalie: true, striker: true, 'robo-koshi': true, 'robo-snail': true, 'robo-fly': true, 'robo-cow': true, 'robo-unicorn': true, 'robo-crab': true, 'robo-love-bug': true,     'robo-trash-bin': true, 'robo-moon': true, 'robo-sharpshooter': true, 'robo-cat-lady': true, 'robo-octopus-red': true, 'robo-octopus-blue': true, 'robo-star': true, boss: true, 'tom-frog': true }, weapon: WEAPONS, item: ITEMS, object: OBJECTS };
     if (!Object.hasOwn(types, event.kind) || !Object.hasOwn(types[event.kind], event.type)) fail(`${name} has an unknown category or type.`);
         if (event.kind === 'enemy' && isOctopusType(event.type)) {
           const waters = terrains.filter(terrain => terrain.type === 'water');
@@ -2756,7 +2762,7 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
       if (entry.spawner !== undefined) {
         if (entry.spawner === null) override.spawner = null;
         else {
-          const spawn = normalizeLegacyObstruction(entry.spawner), types = { food: FOODS, weapon: WEAPONS, enemy: { mouse: true, wheel: true, ram: true, bucket: true, ball: true, jackolantern: true, snake: true, goalie: true, striker: true, 'robo-koshi': true, 'robo-snail': true, 'robo-fly': true, 'robo-cow': true, 'robo-unicorn': true, 'robo-crab': true,           'robo-love-bug': true, 'robo-trash-bin': true, 'robo-moon': true, 'robo-sharpshooter': true, 'robo-cat-lady': true, 'robo-octopus-red': true, 'robo-octopus-blue': true }, heart: { heart: true }, item: ITEMS, object: OBJECTS };
+          const spawn = normalizeLegacyObstruction(entry.spawner), types = { food: FOODS, weapon: WEAPONS, enemy: { mouse: true, wheel: true, ram: true, bucket: true, ball: true, jackolantern: true, snake: true, goalie: true, striker: true, 'robo-koshi': true, 'robo-snail': true, 'robo-fly': true, 'robo-cow': true, 'robo-unicorn': true, 'robo-crab': true,           'robo-love-bug': true, 'robo-trash-bin': true, 'robo-moon': true, 'robo-sharpshooter': true, 'robo-cat-lady': true, 'robo-octopus-red': true, 'robo-octopus-blue': true, 'robo-star': true }, heart: { heart: true }, item: ITEMS, object: OBJECTS };
           if (!spawn || !Object.hasOwn(types, spawn.kind) || !Object.hasOwn(types[spawn.kind], spawn.type)) fail(`Brick override ${i + 1} has an unknown spawning item.`);
           override.spawner = { kind: spawn.kind, type: spawn.type };
           if (spawn.initiallyActive !== undefined) {
@@ -9294,6 +9300,62 @@ class Game {
     enemy.facingAngle = rotateToward(enemy.facingAngle, enemy.angle - Math.PI / 2, 4.5 * seconds);
   }
 
+  updateRoboStar(enemy, dt, bounds) {
+    let state = enemy.starState ?? 'float';
+    let time = enemy.starTime ?? 0;
+    while (dt > 1e-9) {
+      const step = Math.min(dt, ROBO_STAR_DURATIONS[state] - time);
+      if (state === 'float') {
+        if (enemy.asleep) break;
+        if (enemy.afraid) { this.moveAfraidEnemy(enemy, dt); break; }
+        enemy.phase += Math.sin(time * 2) * step;
+        enemy.x += Math.cos(enemy.phase) * 62 * step;
+        enemy.y += Math.sin(enemy.phase) * 62 * step;
+        if (enemy.x < bounds.left || enemy.x > bounds.right) enemy.phase = Math.PI - enemy.phase;
+        if (enemy.y < bounds.top || enemy.y > bounds.bottom) enemy.phase = -enemy.phase;
+        enemy.x = Math.max(bounds.left, Math.min(bounds.right, enemy.x));
+        enemy.y = Math.max(bounds.top, Math.min(bounds.bottom, enemy.y));
+      }
+      dt -= step;
+      time += step;
+      if (time >= ROBO_STAR_DURATIONS[state] - 1e-9) {
+        state = ROBO_STAR_PHASES[(ROBO_STAR_PHASES.indexOf(state) + 1) % ROBO_STAR_PHASES.length];
+        time = 0;
+      }
+    }
+    enemy.starState = state;
+    enemy.starTime = time;
+    enemy.starProgress = time / ROBO_STAR_DURATIONS[state];
+  }
+
+  applyRoboStarGravity(dt) {
+    const cat = this.cat;
+    if ((!cat.vx && !cat.vy) || this.bubbleTrap || this.catCircleTrap) return;
+    let vx = 0, vy = 0;
+    let bounds;
+    for (const enemy of this.robots) {
+      if (enemy.type !== 'robo-star') continue;
+      const time = enemy.starState === 'hole' ? Math.min(dt, ROBO_STAR_DURATIONS.hole - enemy.starTime)
+        : enemy.starState === 'implode' ? Math.max(0, dt - (ROBO_STAR_DURATIONS.implode - enemy.starTime)) : 0;
+      if (time <= 0) continue;
+      if (this.level.autoscroll && !this.entityIntersectsBounds(enemy, bounds ??= this.simulationBounds())) continue;
+      const dx = enemy.x - cat.x, dy = enemy.y - cat.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance <= cat.radius + enemy.radius) continue;
+      const impulse = ROBO_STAR_PULL * time / (distance ** 2);
+      vx += dx * impulse;
+      vy += dy * impulse;
+    }
+    if (!vx && !vy) return;
+    cat.vx += vx;
+    cat.vy += vy;
+    const speed = Math.hypot(cat.vx, cat.vy);
+    if (speed > ROBO_STAR_MAX_SPEED) {
+      cat.vx *= ROBO_STAR_MAX_SPEED / speed;
+      cat.vy *= ROBO_STAR_MAX_SPEED / speed;
+    }
+  }
+
   turnEnemyFromContact(enemy, nx, ny) {
     if (enemy.catLadyBeam || ['wheel', 'snake', 'robo-cow'].includes(enemy.type) || (enemy.type === 'mouse' && enemy.resting)
       || (!enemy.afraid && enemy.type === 'ram' && enemy.state === 'targeting')) return;
@@ -9450,7 +9512,8 @@ class Game {
     for (let i = 0; i < this.robots.length; i++) {
       for (let j = i + 1; j < this.robots.length; j++) {
         const a = this.robots[i], b = this.robots[j], oldA = previous.get(a), oldB = previous.get(b);
-        if (a.type === 'robo-koshi' || b.type === 'robo-koshi' || frogAirborne(a) || frogAirborne(b)) continue;
+        if (a.type === 'robo-koshi' || b.type === 'robo-koshi' || frogAirborne(a) || frogAirborne(b)
+          || roboStarAnchored(a) || roboStarAnchored(b)) continue;
         if (this.octopusSubmerged(a) || this.octopusSubmerged(b)) continue;
         // Goalie priority preserves the leader's full step; overlap resolution moves only the yielding guard.
         if (a.type === b.type && ['goalie', 'robo-trash-bin'].includes(a.type)) continue;
@@ -9478,7 +9541,8 @@ class Game {
       for (let i = 0; i < this.robots.length; i++) {
         for (let j = i + 1; j < this.robots.length; j++) {
           const a = this.robots[i], b = this.robots[j];
-          if (a.type === 'robo-koshi' || b.type === 'robo-koshi' || frogAirborne(a) || frogAirborne(b)) continue;
+          if (a.type === 'robo-koshi' || b.type === 'robo-koshi' || frogAirborne(a) || frogAirborne(b)
+            || roboStarAnchored(a) || roboStarAnchored(b)) continue;
           if (this.octopusSubmerged(a) || this.octopusSubmerged(b)) continue;
           const x = a.x - b.x, y = a.y - b.y, distance = Math.hypot(x, y);
           const overlap = a.radius + b.radius - distance;
@@ -9533,7 +9597,8 @@ class Game {
       const reach = 114 + 24 + (other.type === 'snake' ? 114 + 24 : other.radius);
       return (snake.x - other.x) ** 2 + (snake.y - other.y) ** 2 <= reach * reach;
     };
-    const roaming = this.robots.filter(enemy => !['wheel', 'snake', 'robo-koshi'].includes(enemy.type) && !frogAirborne(enemy));
+    const roaming = this.robots.filter(enemy => !['wheel', 'snake', 'robo-koshi'].includes(enemy.type)
+      && !frogAirborne(enemy) && !roboStarAnchored(enemy));
     for (const snake of snakes) {
       if (!roaming.length) break;
       const before = previous.get(snake).segments ?? this.snakeSegments({ ...snake, distance: previous.get(snake).distance });
@@ -9770,7 +9835,8 @@ class Game {
       ...(enemy.type === 'snake' ? { segments: this.snakeSegments(enemy) } : {}) });
     const previous = new Map(this.robots.map(enemy => [enemy, snapshot(enemy)]));
     for (const enemy of this.robots) {
-      if (!enemy.catLadyBeam && enemy.type !== 'snake' && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog') this.clearBarrierOverlap(enemy, fences);
+      if (!enemy.catLadyBeam && enemy.type !== 'snake' && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog'
+        && !roboStarAnchored(enemy)) this.clearBarrierOverlap(enemy, fences);
       if (enemy.type === 'robo-trash-bin') this.containTrashBin(enemy);
       if (enemy.type !== 'goalie') previous.set(enemy, snapshot(enemy));
     }
@@ -9792,6 +9858,7 @@ class Game {
       if (enemy.type === 'robo-trash-bin' && this.maskActive && !enemy.afraid) this.initializeTrashBin(enemy);
       enemy.afraid = this.maskActive;
       enemy.fleeMoving = false;
+      if (roboStarAnchored(enemy)) { this.updateRoboStar(enemy, dt, bounds); continue; }
       const keepKeyVisible = this.steerKeyCarrierOnScreen(enemy, dt);
       if (enemy.asleep) { enemy.touching = false; continue; }
       if (enemy.catLadyBeam) continue;
@@ -9801,6 +9868,8 @@ class Game {
         this.moveGoalie(enemy, dt);
       } else if (isOctopusType(enemy.type)) {
         this.updateOctopus(enemy, dt);
+      } else if (enemy.type === 'robo-star') {
+        this.updateRoboStar(enemy, dt, bounds);
       } else if (enemy.afraid) {
         enemy.resting = false;
         if (enemy.type === 'striker') this.initializeStriker(enemy);
@@ -9863,14 +9932,15 @@ class Game {
     }
     if (binNavigation) binNavigation.remainingSearches = undefined;
     for (const enemy of this.robots) {
-      if (!enemy.catLadyBeam && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog') this.blockEnemyWithObstructions(enemy, previous.get(enemy));
+      if (!enemy.catLadyBeam && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog'
+        && !roboStarAnchored(enemy)) this.blockEnemyWithObstructions(enemy, previous.get(enemy));
     }
     this.binCollisionNavigation = binNavigation;
     this.resolveEnemyCollisions(previous);
     this.binCollisionNavigation = null;
     this.resolveSnakeBodyCollisions(previous);
     for (const enemy of this.robots) {
-      if (enemy.catLadyBeam || enemy.type === 'robo-koshi' || enemy.type === 'tom-frog') continue;
+      if (enemy.catLadyBeam || enemy.type === 'robo-koshi' || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
       if (enemy.type === 'snake') this.blockSnakeWithBarriers(enemy, previous.get(enemy), fences);
       else {
         if (enemy.type !== 'robo-cow' || enemy.afraid) this.blockEnemyWithBarriers(enemy, previous.get(enemy), fences);
@@ -9880,7 +9950,7 @@ class Game {
     }
     for (const enemy of this.robots) {
       const old = previous.get(enemy);
-      if (enemy.catLadyBeam || enemy.type === 'tom-frog') continue;
+      if (enemy.catLadyBeam || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
       if (enemy.roboPathTarget) {
         enemy.x = enemy.roboPathTarget.x;
         enemy.y = enemy.roboPathTarget.y;
@@ -9998,6 +10068,14 @@ class Game {
         }
       }
       const distance = distanceToSegment(0, 0, startX - old.x, startY - old.y, this.cat.x - enemy.x, this.cat.y - enemy.y);
+      if (roboStarAnchored(enemy)) {
+        if (enemy.starState === 'hole' && distance <= this.cat.radius + enemy.radius) {
+          enemy.starState = 'reform';
+          enemy.starTime = enemy.starProgress = 0;
+        }
+        enemy.touching = Math.hypot(this.cat.x - enemy.x, this.cat.y - enemy.y) <= this.cat.radius + enemy.radius;
+        return true;
+      }
       if (isBossType(enemy.type)) {
         if (frogAirborne(enemy)) return true;
         const hit = () => enemy.type === 'tom-frog' ? this.hitFrog(enemy, startX, startY) : this.hitBoss(enemy);
@@ -10766,6 +10844,7 @@ class Game {
         rideEnd = remaining <= CONVEYOR_SPEED * dt + 1e-9;
       }
     }
+    this.applyRoboStarGravity(dt);
     let dx = this.bubbleTrap || this.catCircleTrap ? 0 : cat.vx * dt;
     let dy = this.bubbleTrap || this.catCircleTrap ? 0 : cat.vy * dt;
     let ropeObstruction = false;

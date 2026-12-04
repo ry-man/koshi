@@ -831,6 +831,16 @@ over its eyes, separates the head and two wings, then uses Robo Wheel's explosio
 over 1.5 seconds. Custom placements, spawners, editor, cutscenes, guide and a
 Barrier practice lesson support it without changing campaign content.
 
+**Robo Star** (`robo-star`) is a chubby pink star with an antenna, blinking eyes
+and a grin. It rocks as it floats for four seconds, then stops and implodes into
+a purple-black vortex. The black hole only pulls moving Koshi; its acceleration
+points toward the center and falls off with inverse distance, so it can still
+bend Koshi's path across the long axis of the board. Koshi's resulting speed
+is capped. After five seconds, or when Koshi makes
+contact, it smoothly reforms. Black-hole contact does not damage Koshi or spend
+a weapon use; the floating star has normal enemy contact and can be defeated.
+Available in custom events and brick spawners.
+
 **Robo Crab** (`robo-crab`) has a grey body, red arms and moving pincers, shuffling
 legs, and blinking green pixel eyes on stalks. At spawn it randomly chooses a
 horizontal or vertical back-and-forth patrol by default. The editor can choose

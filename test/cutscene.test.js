@@ -427,7 +427,7 @@ test('all campaign scenes validate and every campaign story character speaks', (
     assert.deepEqual(validateCutscene(level.cutscene), level.cutscene);
     if (level.worldId !== '5') for (const line of level.cutscene.lines) speakers.add(line.speaker);
   }
-  assert.deepEqual([...speakers].sort(), Object.keys(CHARACTERS).filter(character => !['striker', 'robo-fly', 'robo-trash-bin', 'robo-moon', 'robo-sharpshooter', 'robo-cat-lady', 'robo-octopus-red', 'robo-octopus-blue', 'tom-frog'].includes(character)).sort());
+  assert.deepEqual([...speakers].sort(), Object.keys(CHARACTERS).filter(character => !['striker', 'robo-fly', 'robo-trash-bin', 'robo-moon', 'robo-sharpshooter', 'robo-cat-lady', 'robo-octopus-red', 'robo-octopus-blue', 'robo-star', 'tom-frog'].includes(character)).sort());
   assert.ok(!speakers.has('striker'), 'custom-only enemies do not change campaign scenes');
   assert.ok(!speakers.has('tom-frog'), 'custom-only bosses do not change campaign scenes');
   assert.ok(!speakers.has('robo-fly'), 'custom-only enemies do not change campaign scenes');
@@ -685,9 +685,13 @@ test('every story character has a distinct animated portrait with finite drawing
     const draw = speaking => {
       const operations = [];
       const ctx = new Proxy({}, {
-        get: (_, name) => (...args) => {
-          assert.ok(args.every(value => typeof value !== 'number' || Number.isFinite(value)));
-          operations.push([name, ...args]);
+        get: (_, name) => {
+          if (name === 'globalAlpha') return 1;
+          if (name === 'createLinearGradient') return () => ({ addColorStop() {} });
+          return (...args) => {
+            assert.ok(args.every(value => typeof value !== 'number' || Number.isFinite(value)));
+            operations.push([name, ...args]);
+          };
         },
         set: (_, name, value) => { operations.push([name, value]); return true; },
       });

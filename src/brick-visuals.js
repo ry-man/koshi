@@ -33,7 +33,15 @@ function traceSawBlade(ctx, radius, growth = 1) {
   }
   ctx.closePath();
 }
+const ROBO_STAR_OUTLINE = [
+  ['M', -4, -23], ['Q', 0, -30, 5, -22], ['C', 10, -13, 11, -10, 23, -10], ['Q', 31, -10, 26, -3],
+  ['C', 22, 2, 15, 5, 17, 12], ['L', 20, 20], ['Q', 22, 27, 15, 24], ['C', 7, 21, 3, 16, -3, 18],
+  ['L', -15, 24], ['Q', -23, 27, -21, 19], ['C', -18, 9, -15, 7, -24, -2],
+  ['Q', -32, -9, -24, -11], ['C', -11, -11, -9, -14, -4, -23],
+];
+const ROBO_STAR_PATH_METHODS = { M: 'moveTo', Q: 'quadraticCurveTo', C: 'bezierCurveTo', L: 'lineTo' };
 const SYMBOLS = {
+  'robo-star': `${ROBO_STAR_OUTLINE.map(segment => segment.join(' ')).join(' ')} Z M0 -26 L-1 -33 M3 -36 A4 4 0 1 1 -5 -36 A4 4 0 1 1 3 -36 M-7 -9 A4 6 0 1 1 -7 3 A4 6 0 1 1 -7 -9 M7 -8 A4 6 0 1 1 7 4 A4 6 0 1 1 7 -8 M-5 7 Q0 16 6 7 Z`,
   'item-case': 'M-25 -25 H25 V25 H-25 Z M-19 -13 L-10 -22 M-19 -3 L0 -22 M-7 0 L0 -7 L7 0 L0 7 Z',
   'obstruction-circle': 'M20 0 A20 20 0 1 1 -20 0 A20 20 0 1 1 20 0 Z',
   'obstruction-diamond': 'M0 -23 L23 0 L0 23 L-23 0 Z',
@@ -401,6 +409,7 @@ function drawRoboCatLadyDeath(ctx, enemy, drawExplosion) {
 }
 
 function spawnColor(spawn) {
+  if (spawn.kind === 'enemy' && spawn.type === 'robo-star') return '#ff8fba';
   if (spawn.kind === 'weapon') return WEAPONS[spawn.type].color;
   if (spawn.kind === 'heart') return '#e47990';
   if (spawn.kind === 'enemy') return spawn.type === 'robo-koshi' ? '#454d52' : spawn.type === 'robo-fly' ? '#82989b' : ['ball', 'jackolantern'].includes(spawn.type) ? '#ed852e'
@@ -1781,7 +1790,77 @@ function drawBumper(ctx, bumper, time = 0) {
   ctx.restore();
 }
 
-const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath };
+function drawRoboStar(ctx, enemy = {}, damageColor = null, deathProgress = null) {
+  const { starState = 'float', starTime = 0, starProgress = 0, age = 0, asleep, blink, speaking } = enemy;
+  const eased = starProgress * starProgress * (3 - 2 * starProgress);
+  const collapse = starState === 'hole' ? 1 : starState === 'implode' ? eased : starState === 'reform' ? 1 - eased : 0;
+  const life = 1 - (deathProgress ?? 0);
+  if (life <= 0) return;
+  ctx.save();
+  ctx.globalAlpha *= life;
+  ctx.scale(life, life);
+  if (collapse > 0) {
+    ctx.save();
+    ctx.globalAlpha *= collapse;
+    const scale = .35 + .65 * collapse;
+    ctx.scale(scale, scale);
+    ctx.rotate(age * 5);
+    const glow = ctx.createRadialGradient(0, 0, 9, 0, 0, 32);
+    glow.addColorStop(0, '#070410');
+    glow.addColorStop(.4, '#321351');
+    glow.addColorStop(.65, '#7021a88c');
+    glow.addColorStop(1, '#7021a800');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = 'round';
+    for (let arm = 0; arm < 3; arm++) {
+      ctx.rotate(Math.PI * 2 / 3);
+      ctx.beginPath(); ctx.moveTo(6, 0);
+      ctx.bezierCurveTo(8, -12, -9, -17, -17, -8);
+      ctx.bezierCurveTo(-28, 4, -11, 25, 10, 21);
+      ctx.lineWidth = 5; ctx.strokeStyle = '#501785'; ctx.stroke();
+      ctx.lineWidth = 1.7; ctx.strokeStyle = '#b95ff2'; ctx.stroke();
+    }
+    ctx.fillStyle = '#07040e';
+    ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (collapse < 1) {
+    ctx.globalAlpha *= 1 - collapse;
+    ctx.rotate(starState === 'float' ? Math.sin(starTime * Math.PI) * .17 : collapse * 1.3);
+    const scale = 1 - .86 * collapse;
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = '#75254e'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(0, -23); ctx.quadraticCurveTo(0, -29, -1, -35); ctx.stroke();
+    ctx.fillStyle = '#ffd36e';
+    ctx.beginPath(); ctx.arc(-1, -36, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const shell = ctx.createLinearGradient(-10, -23, 12, 24);
+    shell.addColorStop(0, '#ffc4df'); shell.addColorStop(.45, '#ff8fba'); shell.addColorStop(1, '#e95c9d');
+    ctx.beginPath();
+    for (const [command, ...points] of ROBO_STAR_OUTLINE) ctx[ROBO_STAR_PATH_METHODS[command]](...points);
+    ctx.closePath();
+    ctx.fillStyle = damageColor ?? shell; ctx.fill(); ctx.stroke();
+    const eyeHeight = asleep || blink ? 1 : 1 + 6 * Math.min(1, Math.abs(age % 2.8 - 1.9) * 9);
+    for (const [x, y] of [[-7, -3], [7, -2]]) {
+      ctx.fillStyle = '#34182e';
+      ctx.beginPath(); ctx.ellipse(x, y, 4.5, eyeHeight, x * .014, 0, Math.PI * 2); ctx.fill();
+      if (eyeHeight > 3) {
+        ctx.fillStyle = '#fff6fb';
+        ctx.beginPath(); ctx.ellipse(x - 1.4, y - 1.6, 1.4, 2.1, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.fillStyle = '#ed5c96';
+    for (const x of [-14, 14]) {
+      ctx.beginPath(); ctx.ellipse(x, 6, 3.2, 1.7, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#75254e';
+    ctx.beginPath(); ctx.moveTo(-5.5, 7); ctx.quadraticCurveTo(0, 8.5, 6, 6.5);
+    ctx.quadraticCurveTo(.5, speaking ? 22 : 19, -5.5, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath, drawRoboStar };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else globalThis.KoshiBrickVisuals = api;
 })();

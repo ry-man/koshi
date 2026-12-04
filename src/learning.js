@@ -151,6 +151,7 @@ const GUIDE = [
       ['Robo Fly', 'A small mechanical insect with fluttering metal wings, red sensor eyes and six legs. It flies continuously through the arena in curving paths at 105 board units per second and never pauses. Its quick turns make it dangerous to approach, but a sword or Boost can defeat it. Available in custom levels and enemy spawners.', 'enemy:robo-fly'],
       ['Robo Trash Bin', 'This floating green bin rocks as it wanders. Every 3 to 5 seconds it claims an unclaimed non-slime brick other than Cinder or Goal, turns feet-first as it approaches, and pours for three seconds, replacing its contact surface with equally likely red, green or blue slime. If it moves too slowly, it releases its target, moves away from nearby obstacles for two seconds, and tries another brick. Bins stay inside the boundary bricks and push one another according to a stable random priority. On scrolling boards they target visible bricks. Sleep pauses them and fear interrupts their pour. Available in custom levels and enemy spawners.', 'enemy:robo-trash-bin'],
       ['Robo Moon', 'A purple crescent with dark craters and an animated yellow face. It wanders without chasing Koshi, then stops and smoothly becomes a full moon with a yellow aura. Purple water creeps in behind the bricks from every level border, reaching just past their inner surfaces. It holds for one second, then the glow stops and the water retreats. Only once the water is gone does the moon shrink back into a crescent and wander again. Water hurts on contact, including during retreat. Swords and Boost defeat the moon and immediately send its tide back. Music Box pauses its cycle; Spooky Mask makes it flee and sends an active tide back. Available in custom levels and enemy spawners.', 'enemy:robo-moon'],
+      ['Robo Star', 'A chubby pink star with an antenna, big blinking eyes and a happy grin. It rocks as it floats, then stops and implodes into a purple-black vortex. The black hole bends moving Koshi toward it even from across the board, and pulls harder up close. It reforms after five seconds, or as soon as Koshi touches it. Strike it with a sword while it is a star.', 'enemy:robo-star'],
       ['Robo Sharpshooter', 'A grey robot in pink clothes with dark pink-tinted sunglasses and a crossbow. He wanders generally away from Koshi, pauses, and his glasses glimmer for one second before he fires three arrows. Each arrow aims at Koshi when fired, with a little variation. Arrows hurt Koshi and stop at bricks, barriers, obstructions and bumpers. Sleep pauses the robot; fear interrupts its attack while it flees. Defeat makes him frown, lose his glasses, split and explode. Available in custom levels and enemy spawners.', 'enemy:robo-sharpshooter'],
       ['Robo Cat Lady', 'A grey robot with blocky blue hair, red square glasses and a navy laser pointer. She wanders slowly, then stops to aim for three seconds. When a red star appears at the end of the dotted line, Koshi steers toward it without using a brick activation. Brick inputs cannot redirect him while the laser is active. The laser ends if he stops, its owner is defeated, or a different Cat Lady takes over with another shot. She aims at random half the time; otherwise she aims toward a spiked or slimed brick, a stationary bubble or another enemy, if present. Available in custom levels and enemy spawners.', 'enemy:robo-cat-lady'],
       ['Robo Crab', 'A grey robot with red arms and pincers and blinking green pixel eyes. Each crab shuffles back and forth horizontally or vertically, alternating between 45 and 150 board units per second. Each speed lasts a random 3 to 15 seconds; a wide-open mouth warns during the final 0.65 seconds before either change. Defeat it with a sword or Boost: its eyes and pincers fly off, it opens a big frown, and a smoke puff fades away. Sleep and fear work normally. Available in custom levels and enemy spawners.', 'enemy:robo-crab'],
@@ -276,6 +277,7 @@ const LESSONS = [
   { id: 'rope-dart', title: 'Rope Dart', instruction: 'While resting, select the outlined brick to fire the Silver Rope Dart through both robots. Koshi waits for the dart to stop, then follows the rope and collects it. One click spends one shot, even when it hits multiple enemies.' },
   { id: 'item-case', title: 'Item Case', instruction: 'Aim at the outlined brick to collect a sword, then strike the glass case automatically. Watch the glass chunks fade and collect the key released from inside.' },
   { id: 'robo-cat-lady', title: 'Robo Cat Lady', instruction: 'Collect a sword and intercept Robo Cat Lady. When the red star appears at the end of her laser, Koshi steers toward it.' },
+  { id: 'robo-star', title: 'Robo Star', instruction: 'Collect a sword and strike Robo Star while it floats. When it implodes, its pull bends your path until you touch the black hole or five seconds pass.' },
 ];
 
 class Tutorial {
@@ -445,7 +447,7 @@ class Tutorial {
       game.robots.push({ ...along(.5), type: 'mouse', radius: 19, phase: 0, age: 4.5, touching: false });
     }
     if (['mouse', 'wheel', 'goalie', 'striker', 'robo-snail', 'robo-fly', 'robo-trash-bin', 'robo-moon', 'robo-sharpshooter', 'robo-cat-lady', 'robo-crab', 'robo-cow', 'robo-unicorn', 'robo-koshi',
-      'ram', 'bucket', 'ball', 'jackolantern', 'snake', 'objectives'].includes(id)) {
+      'ram', 'bucket', 'ball', 'jackolantern', 'snake', 'objectives', 'robo-star'].includes(id)) {
       addSword();
       if (['wheel', 'snake', 'robo-cow'].includes(id)) {
         const bounds = game.bounds();
@@ -636,6 +638,7 @@ class Tutorial {
       'robo-fly': game.enemies >= 1,
       'robo-trash-bin': game.enemies >= 1,
       'robo-moon': game.enemies >= 1,
+      'robo-star': game.enemies >= 1,
       'robo-sharpshooter': game.enemies >= 1,
       'robo-cat-lady': game.enemies >= 1,
       'robo-crab': game.enemies >= 1,
