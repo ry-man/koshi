@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, LEVELS, WIDTH, HEIGHT, OBJECTS, makeBricks, boardDimensions, cameraAt, validateCustomLevel, brickRegions, brickPerimeter, obstructionGeometry, obstructionVertices, obstructionSpikes, CAT_BLOCK_TRIGGERS, catBlockDescription, catBlockObjective } = require('../src/game.js');
+const { allowsBoundaryPlacement, boundaryPlacementMargins } = require('../src/game.js');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -660,7 +661,7 @@ function settingsEditor(level = blank()) {
     return nodes.get(selector);
   };
   const context = vm.createContext({ $, level, readOnly: () => false, Game, OBJECTS, makeBricks, boardDimensions, brickPerimeter,
-    obstructionGeometry, obstructionVertices, obstructionSpikes,
+    obstructionGeometry, obstructionVertices, obstructionSpikes, allowsBoundaryPlacement, boundaryPlacementMargins,
     previewGame: new Game(() => .5, { customLevel: level, editorPreview: true }),
     selectedBricks: new Set(), connectingSpawn: null,
     immutableBrick: kind => ['cinder', 'goal'].includes(kind),

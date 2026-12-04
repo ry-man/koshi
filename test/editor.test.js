@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, CAT_BLOCK_MESSAGES, CAT_BLOCK_TRIGGERS, catBlockDescription, validateCustomLevel, levelObjective, snapWheel, FOODS, ITEMS, SHIELDS, SWORDS, WEAPONS, OBJECTS, CHARACTERS, SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS, brickRegions, brickEditRegions, COOLDOWNS, makeBricks, boardDimensions, brickPerimeter, obstructionGeometry, obstructionVertices, obstructionSpikes } = require('../src/game.js');
-const { isBossType } = require('../src/game.js');
+const { isBossType, allowsBoundaryPlacement, boundaryPlacementMargins } = require('../src/game.js');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -378,7 +378,7 @@ test('Discretize X, Y snaps placements and moves to rendered dot centers without
   const context = vm.createContext({
     $: selector => selector === '#discretize-xy' ? checkbox : area,
     getComputedStyle: () => ({ backgroundSize: '18px 18px' }),
-    level, previewGame: new Game(() => .5, { customLevel: blank() }), readOnly: () => false, snapWheel,
+    level, previewGame: new Game(() => .5, { customLevel: blank() }), readOnly: () => false, snapWheel, allowsBoundaryPlacement,
   });
   vm.runInContext(source.slice(source.indexOf('function placementGrid('), source.indexOf('function pointerPosition(')), context);
   assert.equal(context.placementPosition(.237, .641).x, .237);
@@ -455,6 +455,66 @@ test('full grid toggle shows alignment guides and highlights markers sharing an 
   assert.match(css, /#full-grid-overlay\s*\{[^}]*inset: 0;[^}]*background-image:/);
   assert.match(css, /#alignment-guides line\s*\{[^}]*stroke:/);
   assert.match(css, /\.marker\.alignment-highlight\s*\{[^}]*drop-shadow/);
+});
+
+test('board gestures draw terrain and place fixed enemies and items on the boundary bricks', () => {
+  const source = readFileSync(path.join(__dirname, '..', 'src', 'editor.js'), 'utf8');
+  for (const portrait of [false, true]) {
+    const level = blank(), previewGame = new Game(() => .5, { customLevel: level, portrait });
+    const b = previewGame.bounds(), listeners = {}, selected = [];
+    const board = {
+      clientWidth: previewGame.width, clientHeight: previewGame.height, clientLeft: 0, clientTop: 0,
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      addEventListener(type, handler) { listeners[type] = handler; },
+      setPointerCapture() {}, hasPointerCapture: () => false,
+    };
+    const controls = {
+      '#discretize-xy': { checked: true }, '#centerlines': { checked: false },
+      '#playable-area': { clientLeft: 1, clientTop: 1,
+        getBoundingClientRect: () => ({ width: b.right - b.left, height: b.bottom - b.top }) },
+      '#event-location': { value: 'fixed' }, '#event-formation': { value: 'single' },
+      '#event-type': { value: 'mouse' }, '#timeline': { value: 2 }, '#selection-box': {},
+    };
+    const context = vm.createContext({
+      level, previewGame, board, $: selector => controls[selector],
+      allowsBoundaryPlacement, boundaryPlacementMargins, getComputedStyle: () => ({ backgroundSize: '18px' }),
+      readOnly: () => false, form: { reportValidity: () => true }, validateDraft: validateCustomLevel,
+      readEvent: () => event(context.activeCategory, controls['#event-type'].value),
+      attempt: action => action(), isAdditive: () => false, discretePreviewTime: Math.round,
+      gesture: null, placing: true, activeCategory: 'terrain', terrainDrawing: true, terrainDrawNodes: [],
+      choose: (kind, key) => selected.push([kind, key]), focusBrick() {},
+      renderBoard() {}, markChanged() {}, setSelection() {}, message() {}, description() {},
+    });
+    vm.runInContext(source.slice(source.indexOf('function placementGrid('), source.indexOf("board.addEventListener('keydown'")), context);
+    const clickBrick = (clientX, clientY) => {
+      const input = { button: 0, pointerId: 1, clientX, clientY, target: { closest: () => ({ dataset: { region: 'brick' } }) } };
+      listeners.pointerdown(input);
+      listeners.pointerup(input);
+    };
+    const point = node => previewGame.campaignEventPoint(node.x, node.y);
+    for (const xy of [[30, 30], [previewGame.width - 30, 30],
+      [previewGame.width - 30, previewGame.height - 30], [30, previewGame.height - 30]]) clickBrick(...xy);
+    const water = { id: 'shore-to-shore', type: 'water', nodes: [...context.terrainDrawNodes] };
+    const game = new Game(() => .5, { customLevel: { ...level, terrains: [water] }, portrait });
+    for (const x of [b.left - 10, b.right + 10]) {
+      assert.equal(game.terrainAt(x, b.top + 10).type, 'water');
+    }
+
+    for (const [kind, type] of [['enemy', 'mouse'], ['item', 'key']]) {
+      context.activeCategory = kind; controls['#event-type'].value = type;
+      clickBrick(30, previewGame.height / 2);
+      const placed = context.level.events.at(-1), position = point(placed);
+      assert.equal(placed.kind, kind);
+      assert.ok(position.x >= 8 && position.x <= 53, `${kind} center overlaps the left brick strip`);
+      const { x, y } = previewGame.campaignSourceCoordinates(2, .5);
+      context.moveEvent(context.level.events.length - 1, x, y);
+      assert.ok(Math.abs(point(context.level.events.at(-1)).x - (previewGame.width - 8)) < 1e-9);
+    }
+    assert.deepEqual(selected, []);
+    context.placing = false;
+    clickBrick(30, previewGame.height / 2);
+    assert.deepEqual(selected, [['brick', 'brick']]);
+  }
 });
 
 test('coordinate spacing controls keep dots, full-board lines, steps and centerline snapping aligned', () => {
@@ -538,7 +598,7 @@ test('selection discretization and symmetry preserve random placements, relative
   const context = vm.createContext({
     $: selector => selector === '#discretize-xy' ? checkbox : area,
     getComputedStyle: () => ({ backgroundSize: '9px 9px' }),
-    activeCategory: 'food', readOnly: () => false, snapWheel,
+    activeCategory: 'food', readOnly: () => false, snapWheel, allowsBoundaryPlacement,
     selectedList: () => [0, 1, 2], selectedBricks: new Set(['spawner']),
     spawnTemplates: () => [{ event: { ...event(), x: .31, y: .41 }, spawnKey: 'spawner' }],
     updateSpawnTemplateDraft: (key, spawn, draft) => { draft.spawn = spawn; },
@@ -602,6 +662,7 @@ test('selection transforms update a chosen track or terrain node, all outline no
     readOnly: () => false, pausePreview() {}, markChanged() {}, renderBoard() {},
     validateDraft: candidate => validateCustomLevel(candidate),
     placementPosition: (x, y) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }),
+    allowsBoundaryPlacement, boundaryPlacementMargins,
   });
   vm.runInContext(source.slice(source.indexOf('function selectedPlacementTargets('), source.indexOf('function relativeTimelineLayout(')), context);
   for (const [category, key, idKey, nodesKey, selectedKey, drawingKey] of [

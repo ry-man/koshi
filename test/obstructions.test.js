@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Game, LEVELS, OBJECTS, OBSTRUCTION_RADIUS, OBSTRUCTION_PATTERNS, OBSTRUCTION_SIZES, obstructionGeometry,
   obstructionPresetGeometry, obstructionSpikes, obstructionSurface, obstructionVertices, validateCustomLevel,
-  snapWheel, brickRegions, brickEditRegions, COOLDOWNS } = require('../src/game.js');
+  snapWheel, brickRegions, brickEditRegions, COOLDOWNS, allowsBoundaryPlacement } = require('../src/game.js');
 const { drawObstruction, spawnSymbol, spawnColor } = require('../src/brick-visuals.js');
 
 const blank = () => ({ version: 1, id: 'Obstruction tests', duration: 60, goal: 1000, heartCost: null, brickSet: 1, events: [] });
@@ -1579,6 +1579,7 @@ test('Discretize snaps quarter-turned obstruction frames, chooses the closest sq
     getBoundingClientRect: () => ({ width: bounds.right, height: bounds.bottom }) });
   Object.assign(context, {
     pausePreview() {}, renderBoard() {},
+    allowsBoundaryPlacement,
     spawnTemplates: () => [{ spawnKey: 'test-spawner', event: placement('diamond', { width: 127, height: 81 }) }],
     updateSpawnTemplateDraft: (key, spawn, draft) => { draft.snappedSpawn = spawn; },
     validateDraft: candidate => { validateCustomLevel(candidate); return candidate; },

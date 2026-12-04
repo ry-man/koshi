@@ -5,6 +5,7 @@ const { Game, LEVELS, FOODS, ITEMS, OBJECTS, WEAPONS, CAT_BLOCK_TRIGGERS, CAT_BR
 const { catBlockObjective } = globalThis.KoshiGame;
 const { INFO_GRAPHICS } = globalThis.KoshiGame;
 const { isBossType } = globalThis.KoshiGame;
+const { allowsBoundaryPlacement, boundaryPlacementMargins } = globalThis.KoshiGame;
 const { SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS } = globalThis.KoshiGame;
 const { decorateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, spawnSymbol, spawnColor, drawCatCircle, drawBumper, drawSoccerBall, drawItemCase, drawObstruction, drawTerrain, FENCE, TERRAIN_COLORS, terrainPathData } = globalThis.KoshiBrickVisuals;
 const $ = selector => document.querySelector(selector);
@@ -1113,19 +1114,21 @@ function transformSelection(mode) {
   const mean = mode === 'discretize' ? 0 : targets.reduce((sum, { point }) =>
     sum + previewGame.campaignEventCoordinates(point.x, point.y)[axis], 0) / targets.length;
   const points = targets.map(({ point }) => {
+    const boundary = activeCategory === 'terrain' || allowsBoundaryPlacement(point);
     if (mode === 'discretize') {
       if (point.kind === 'object' && OBJECTS[point.type].obstruction && (point.rotation ?? 0) % 90 === 0) {
         return snapObstructionFrame(point, sourcePlacementBounds());
       }
-      const snapped = placementPosition(point.x, point.y);
+      const snapped = placementPosition(point.x, point.y, { boundary });
       return !point.group && point.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(point.type)
         ? snapWheel(snapped.x, snapped.y) : snapped;
     }
     const displayed = previewGame.campaignEventCoordinates(point.x, point.y);
     displayed[axis] += .5 - mean;
     const shifted = previewGame.campaignSourceCoordinates(displayed.x, displayed.y);
-    if (shifted.x < 0 || shifted.x > 1 || shifted.y < 0 || shifted.y > 1) {
-      throw new Error('Symmetrizing would move part of the selection outside the playable area.');
+    const margins = boundary ? boundaryPlacementMargins(level.autoscroll?.length) : { x: 0, y: 0 };
+    if (shifted.x < -margins.x || shifted.x > 1 + margins.x || shifted.y < -margins.y || shifted.y > 1 + margins.y) {
+      throw new Error(`Symmetrizing would move part of the selection outside the ${boundary ? 'brick perimeter' : 'playable area'}.`);
     }
     if (!point.group && point.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(point.type)
       && shifted.x !== 0 && shifted.x !== 1 && shifted.y !== 0 && shifted.y !== 1) {
@@ -2024,7 +2027,7 @@ function renderBoard() {
       const step = placementStep(direction);
       if (spawnKey) {
         attempt(() => saveSpawnTemplate(spawnKey, { ...event, ...placementPosition(
-          event.x + step.x, event.y + step.y) }));
+          event.x + step.x, event.y + step.y, { boundary: allowsBoundaryPlacement(event) }) }));
         setSelection([], [spawnKey]); focusSpawnTemplate(spawnKey); return;
       }
       if (!selectedEvents.has(index)) { selectedEvents = new Set([index]); selectedBricks = new Set(); }
@@ -2729,7 +2732,7 @@ function moveTerrainNodeWithKeyboard(event, index) {
   selectedTerrainNode = index;
   attempt(() => {
     const node = terrainDrawNodes[index], step = placementStep(direction);
-    saveTerrainNodeMove(index, placementPosition(node.x + step.x, node.y + step.y));
+    saveTerrainNodeMove(index, placementPosition(node.x + step.x, node.y + step.y, { boundary: true }));
   });
   renderBoard(); focusTerrainNode(index);
 }
@@ -2738,7 +2741,7 @@ function dragTerrainNode(event) {
   if (!terrainNodeGesture || terrainNodeGesture.pointerId !== event.pointerId) return;
   event.preventDefault(); event.stopImmediatePropagation();
   const point = pointerPosition(event);
-  terrainNodeGesture.nodes[terrainNodeGesture.index] = placementPosition(point.x, point.y);
+  terrainNodeGesture.nodes[terrainNodeGesture.index] = placementPosition(point.x, point.y, { boundary: true });
   renderCatTracks();
 }
 
@@ -3052,20 +3055,35 @@ function renderPlacementGuides() {
   }
 }
 
-function placementPosition(x, y, { constrain = true, centerlines = true } = {}) {
+function placementPosition(x, y, { constrain = true, centerlines = true, boundary = false } = {}) {
   const grid = placementGrid();
-  const snap = (value, length, border) => {
+  const margins = boundary ? boundaryPlacementMargins(level.autoscroll?.length) : { x: 0, y: 0 };
+  const clamped = (value, margin) => Math.max(-margin, Math.min(1 + margin, value));
+  const snap = (value, length, border, margin) => {
     const first = border + grid.spacing / 2;
+    if (boundary) {
+      // Keep clicks on either side of the playable edge on that side of it.
+      const min = value < 0 ? -margin : value > 1 ? 1 : 0;
+      const max = value < 0 ? 0 : value > 1 ? 1 + margin : 1;
+      const index = Math.round((value * length - first) / grid.spacing);
+      const dot = (first + index * grid.spacing) / length;
+      const choices = [min, max];
+      if (dot >= min && dot <= max) choices.push(dot);
+      if (centerlines && $('#centerlines').checked && min === 0 && max === 1) choices.push(.5);
+      return choices.reduce((best, candidate) => Math.abs(value - candidate) < Math.abs(value - best) ? candidate : best);
+    }
     const last = Math.max(0, Math.floor((length - border - first) / grid.spacing));
     const nearest = Math.round((value * length - first) / grid.spacing);
     const index = constrain ? Math.max(0, Math.min(last, nearest)) : nearest;
     const snapped = (first + index * grid.spacing) / length;
     return centerlines && $('#centerlines').checked && Math.abs(value - .5) <= Math.abs(value - snapped) ? .5 : snapped;
   };
-  if (!grid) return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+  if (!grid) return { x: clamped(x, margins.x), y: clamped(y, margins.y) };
   const point = previewGame.campaignEventCoordinates(x, y);
-  return previewGame.campaignSourceCoordinates(
-    snap(point.x, grid.width, grid.left), snap(point.y, grid.height, grid.top));
+  const displayed = previewGame.landscapePortrait ? { x: margins.y, y: margins.x } : margins;
+  const position = previewGame.campaignSourceCoordinates(
+    snap(point.x, grid.width, grid.left, displayed.x), snap(point.y, grid.height, grid.top, displayed.y));
+  return boundary ? { x: clamped(position.x, margins.x), y: clamped(position.y, margins.y) } : position;
 }
 
 function placementStep(direction) {
@@ -3080,7 +3098,7 @@ function placementStep(direction) {
 function moveEvent(index, x, y) {
   if (readOnly()) return;
   const event = level.events[index];
-  let point = placementPosition(x, y);
+  let point = placementPosition(x, y, { boundary: allowsBoundaryPlacement(event) });
   if (!event.group && event.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(event.type)) point = snapWheel(point.x, point.y);
   delete event.random;
   delete event.randomCount;
@@ -3282,10 +3300,7 @@ function placeAt(event) {
     if (!terrainDrawing) return;
     attempt(() => {
       const point = pointerPosition(event);
-      if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) {
-        throw new Error('Place Terrain vertices inside the playable area.');
-      }
-      terrainDrawNodes = [...terrainDrawNodes, placementPosition(point.x, point.y)];
+      terrainDrawNodes = [...terrainDrawNodes, placementPosition(point.x, point.y, { boundary: true })];
       renderBoard();
     });
     return;
@@ -3295,7 +3310,8 @@ function placeAt(event) {
     return;
   }
   const point = pointerPosition(event);
-  if (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) {
+  const boundary = placingBoundaryEvent();
+  if (!boundary && (point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1)) {
     message('Place objects inside the dotted playable area, not on bricks.', true); return;
   }
   if (activeCategory === 'koshi') {
@@ -3305,12 +3321,19 @@ function placeAt(event) {
   if (!form.reportValidity()) return;
   attempt(() => {
     const item = { ...readEvent(), time: discretePreviewTime(Number($('#timeline').value)),
-      ...placementPosition(point.x, point.y) };
+      ...placementPosition(point.x, point.y, { boundary }) };
     if (!item.random && !item.group && item.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(item.type)) Object.assign(item, snapWheel(item.x, item.y));
     level = validateDraft({ ...level, events: [...level.events, item] });
     markChanged(); setSelection([level.events.length - 1], [], true);
     message(`Placed ${description(item)} at ${item.time}s. Click again to place another, or edit this object's details in the inspector.`);
   });
+}
+
+function placingBoundaryEvent() {
+  return ['enemy', 'item'].includes(activeCategory) && $('#event-location').value === 'fixed'
+    && allowsBoundaryPlacement({
+      kind: activeCategory, type: $('#event-type').value, group: $('#event-formation').value !== 'single',
+    });
 }
 
 board.addEventListener('pointerdown', event => {
@@ -3344,7 +3367,8 @@ board.addEventListener('pointermove', event => {
   } else if (gesture.type === 'spawn-template') {
     const point = pointerPosition(event);
     const spawn = { ...gesture.origin, ...placementPosition(
-      gesture.origin.x + point.x - gesture.start.x, gesture.origin.y + point.y - gesture.start.y) };
+      gesture.origin.x + point.x - gesture.start.x, gesture.origin.y + point.y - gesture.start.y,
+      { boundary: allowsBoundaryPlacement(gesture.origin) }) };
     if (spawn.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(spawn.type)) Object.assign(spawn, snapWheel(spawn.x, spawn.y));
     gesture.draft = spawn;
     updateSpawnTemplateDraft(gesture.spawnKey, spawn);
@@ -3406,7 +3430,9 @@ board.addEventListener('pointerup', event => {
   if (current.moved) boxSelect(event);
   gesture = null;
   if (current.moved) { board.focus({ preventScroll: true }); return; }
-  if (current.type === 'brick') { choose('brick', current.key, current.additive); focusBrick(current.key); }
+  const drawTerrain = activeCategory === 'terrain' && terrainDrawing;
+  if (!current.additive && (drawTerrain || current.type === 'brick' && placing && placingBoundaryEvent())) placeAt(event);
+  else if (current.type === 'brick') { choose('brick', current.key, current.additive); focusBrick(current.key); }
   else if (placing && !current.additive) placeAt(event);
   else { if (!current.additive) setSelection([], []); board.focus({ preventScroll: true }); }
 });
@@ -4061,10 +4087,11 @@ function resizeLevel(length) {
   const newWidth = oldWidth + boardDimensions(false, 1, length).width - game.width;
   const newWall = bounds.left + newWidth + 25;
   const wallEnemy = item => item.kind === 'enemy' && ['wheel', 'snake', 'robo-cow'].includes(item.type) && item.x === 1;
-  const point = (item, label) => {
+  const point = (item, label, boundary = false) => {
     const x = item.x * oldWidth / newWidth;
-    if (x > 1 + 1e-10) throw resizeError(`${label} would be outside the shortened board.`);
-    return { ...item, x: Math.min(x, 1) };
+    const limit = boundary ? 1 + boundaryPlacementMargins(length).x : 1;
+    if (x > limit + 1e-10) throw resizeError(`${label} would be outside the shortened board.`);
+    return { ...item, x: Math.min(x, limit) };
   };
   const extent = item => {
     if (!OBJECTS[item.type]?.obstruction || item.kind !== 'object') return game.spawnRadius(item);
@@ -4086,15 +4113,16 @@ function resizeLevel(length) {
       wallEnemy({ ...event, ...node }) ? node : point(node, `${label} spawn region vertex`)) };
     if (event.random) return event;
     const movingWall = wallEnemy(event);
+    const boundary = allowsBoundaryPlacement(event);
     if (!movingWall) {
-      point(event, label);
+      point(event, label, boundary);
       for (const position of game.customEventPoints(event)) checkExtent(position.x, event, label);
       if (event.track) {
         const track = level.tracks.find(item => item.id === event.track);
         for (const node of track.nodes) checkExtent(game.campaignEventPoint(node.x, node.y).x, event, label);
       }
     }
-    const result = movingWall ? { ...event } : point(event, label);
+    const result = movingWall ? { ...event } : point(event, label, boundary);
     if (event.group) {
       const sample = { ...event, kind: 'item', type: 'battery' };
       const positions = game.customEventPoints(sample);
@@ -4118,7 +4146,7 @@ function resizeLevel(length) {
     ...track, nodes: track.nodes.map(node => point(node, `Cat Track "${track.id}"`)),
   }));
   const terrains = level.terrains?.map(terrain => ({
-    ...terrain, nodes: terrain.nodes.map(node => point(node, `Terrain "${terrain.id}"`)),
+    ...terrain, nodes: terrain.nodes.map(node => point(node, `Terrain "${terrain.id}"`, true)),
   }));
   const koshiStart = level.koshiStart ? point(level.koshiStart, "Koshi's starting point") : undefined;
   const bricks = makeBricks(false, 1, length);
@@ -4150,7 +4178,7 @@ function resizeLevel(length) {
     if (entry.spawner?.x !== undefined) {
       if (!wallEnemy(entry.spawner)) {
         checkExtent(game.campaignEventPoint(entry.spawner.x, entry.spawner.y).x, entry.spawner, 'A brick spawn point');
-        entry.spawner = point(entry.spawner, 'A brick spawn point');
+        entry.spawner = point(entry.spawner, 'A brick spawn point', allowsBoundaryPlacement(entry.spawner));
       }
       if (entry.spawner?.region) entry.spawner.region = entry.spawner.region.map(node =>
         wallEnemy({ ...entry.spawner, ...node }) ? node : point(node, 'A brick spawn region vertex'));

@@ -296,7 +296,7 @@
               <legend>Spawn location</legend>
               <label><input id="brick-spawn-fixed" type="checkbox"> Use a specific location</label>
               <label><input id="brick-spawn-region" type="checkbox"> Random within a region</label>
-              <div class="input-pair"><label>X (%)<input id="brick-spawn-x" type="number" min="0" max="100" step="any" value="50"></label><label>Y (%)<input id="brick-spawn-y" type="number" min="0" max="100" step="any" value="50"></label></div>
+              <div class="input-pair"><label>X (%)<input id="brick-spawn-x" type="number" step="any" value="50"></label><label>Y (%)<input id="brick-spawn-y" type="number" step="any" value="50"></label></div>
               <button id="connect-spawn" type="button" aria-pressed="false">Connect placed object</button>
             </fieldset>
             <label>Spawned object lifetime (seconds)<input id="brick-spawn-lifetime" type="number" min="0.1" max="3600" step="any" placeholder="Until level ends" disabled></label>
@@ -368,8 +368,8 @@
             <label id="event-random-count-label" hidden>Count (independent random placements) <input id="event-random-count" type="number" min="1" max="100" step="1" value="1" disabled></label>
             <details id="event-position" class="inspector-help"><summary>Center position</summary>
             <div class="input-pair">
-              <label>X (%) <input id="event-x" type="number" min="0" max="100" step="any" value="50" required></label>
-              <label>Y (%) <input id="event-y" type="number" min="0" max="100" step="any" value="50" required></label>
+              <label>X (%) <input id="event-x" type="number" step="any" value="50" required></label>
+              <label>Y (%) <input id="event-y" type="number" step="any" value="50" required></label>
             </div>
             </details>
           </form>

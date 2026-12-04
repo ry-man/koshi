@@ -178,7 +178,9 @@ test('region spawns respect perimeter, water, delayed objects and scrolling visi
 test('fixed spawn positions validate, round-trip, and snap boundary enemies without changing random spawners', () => {
   const spawn = { kind: 'item', type: 'smiley-cookie', x: .35, y: .4 };
   assert.deepEqual(validateCustomLevel(levelFor(spawn)), levelFor(spawn));
-  for (const invalid of [{ x: .2 }, { y: .2 }, { x: -1, y: .2 }, { x: .2, y: 1.1 },
+  const boundary = levelFor({ ...spawn, x: -.06, y: 1.1 });
+  assert.deepEqual(validateCustomLevel(boundary), boundary);
+  for (const invalid of [{ x: .2 }, { y: .2 }, { x: -1, y: .2 }, { x: .2, y: 1.2 },
     { x: '0.2', y: .2 }, { x: NaN, y: .2 }, { x: .2, y: Infinity }]) {
     assert.throws(() => validateCustomLevel(levelFor({ kind: 'item', type: 'smiley-cookie', ...invalid })), /spawn [XY]/);
   }
@@ -512,6 +514,7 @@ test('spawn template dragging and resizing commit valid attributes but cancellat
   const listeners = new Map();
   Object.assign(context, {
     gesture: null, isAdditive: () => false,
+    allowsBoundaryPlacement: gameApi.allowsBoundaryPlacement,
     pointerPosition: event => ({ x: event.clientX / 960, y: event.clientY / 600 }),
     board: { addEventListener(type, handler) { listeners.set(type, handler); },
       setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {} },

@@ -37,6 +37,7 @@ test('terrain JSON is optional, round-trips valid polygons and rejects malformed
   for (const terrains of [
     null,
     [region('mud')],
+    [region('water', -.5)],
     [region('ice', .2, .2, .2, .8)],
     [region('ice'), region('water', .6, .3, .8, .7)],
     [region('ice'), region('water', .45, .45, .55, .55)],
@@ -651,7 +652,6 @@ test('editor exposes Terrain authoring controls and preserves overlap validation
   assert.match(html, /id="terrain-choice"/);
   assert.match(html, /id="terrain-type"/);
   assert.match(source, /activeCategory === 'terrain'/);
-  assert.match(source, /Terrain vertices inside the playable area/);
   assert.match(source, /terrain-region-texture/);
   assert.match(source, /terrain-pattern-/);
 

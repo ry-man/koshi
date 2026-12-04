@@ -1715,6 +1715,12 @@ arena plus Koshi's weapon). Pausing freezes all battle timers.
    Existing campaign levels are unchanged.
    **Discretize X, Y** snaps board placements and marker moves to the visible
    dots, including spawn templates, track/terrain nodes and arrow-key moves.
+   Terrain vertices and fixed, single enemies and items can extend from the
+   dotted playable area onto the boundary bricks, up to their outer edges.
+   For these placements the playable and outer brick edges are additional snap
+   positions. Coordinates of 0% and 100% still mark the dotted area; placements
+   on the bricks can use percentages outside that range. Wheel, Snake, and Robo
+   Cow still follow their usual perimeter path. Use **Select** to edit bricks.
    Choose **0.25x**, **0.5x**, **1x** (default), **2x**, **4x** or **8x** grid
    spacing from the adjacent dropdown. **Full Grid** extends aligned grid lines
    over the entire board, including its boundary bricks. **Centerlines** under
@@ -2310,7 +2316,9 @@ and splash.
 
 Version 1 JSON optionally contains `terrains` (up to 100 regions). Each region
 has a unique `id`, a `type` of `"ice"`, `"water"`, or `"lava"`, and `nodes`
-(3–100 normalized `x`/`y` vertices from 0 to 1). The polygon closes implicitly:
+(3–100 normalized `x`/`y` vertices). The dotted playable area is still `0` to
+`1` on both axes; vertices may extend beyond it to the outer edges of the
+boundary bricks. The polygon closes implicitly:
 
 ```json
 {

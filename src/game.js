@@ -3,6 +3,9 @@
 
 const WIDTH = 960;
 const HEIGHT = 600;
+const BRICK_INSET = 8;
+const BRICK_THICKNESS = 45;
+const PLAYABLE_CLEARANCE = 25;
 const DURATION = 60;
 const GOAL = 20;
 const SPEED = 420;
@@ -2301,7 +2304,19 @@ function terrainExitPoint(terrain, point, dx, dy, distance) {
   return nearest ?? point;
 }
 
-function validateTerrainRegions(terrains) {
+function allowsBoundaryPlacement({ kind, type, group, track }) {
+  return !group && !track && (kind === 'item'
+    || kind === 'enemy' && !['wheel', 'snake', 'robo-cow'].includes(type));
+}
+
+function boundaryPlacementMargins(length, portrait = false) {
+  const { width, height } = boardDimensions(portrait, 1, length);
+  const extension = BRICK_THICKNESS + PLAYABLE_CLEARANCE;
+  const inset = BRICK_INSET + extension;
+  return { x: extension / (width - 2 * inset), y: extension / (height - 2 * inset) };
+}
+
+function validateTerrainRegions(terrains, margins) {
   const fail = message => { throw new TypeError(`Terrain: ${message}`); };
   if (!Array.isArray(terrains) || terrains.length > 100) fail('expected at most 100 regions.');
   const ids = new Set();
@@ -2324,7 +2339,9 @@ function validateTerrainRegions(terrains) {
     const nodes = terrain.nodes.map(node => {
       if (!node || typeof node !== 'object' || Array.isArray(node)
         || !['x', 'y'].every(axis => typeof node[axis] === 'number' && Number.isFinite(node[axis])
-          && node[axis] >= 0 && node[axis] <= 1)) fail(`${terrain.id}: vertex coordinates must be from 0 to 1.`);
+          && node[axis] >= -margins[axis] && node[axis] <= 1 + margins[axis])) {
+        fail(`${terrain.id}: vertices must be inside the board's brick perimeter.`);
+      }
       return { x: node.x, y: node.y };
     });
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
@@ -2477,7 +2494,13 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
   if (heartCost !== null && !Number.isInteger(heartCost)) fail('Heart cost must be a whole number or null.');
   if (![1, 3].includes(value.brickSet)) fail('Brick set must be 1 or 3 (slow and fast bricks each).');
   const tracks = validateCatTracks(value.tracks === undefined ? [] : value.tracks);
-  const terrains = validateTerrainRegions(value.terrains === undefined ? [] : value.terrains);
+  const length = value.autoscroll?.length;
+  const margins = boundaryPlacementMargins(Number.isInteger(length) && length >= 8 && length <= 1000 ? length : 8);
+  const terrains = validateTerrainRegions(value.terrains === undefined ? [] : value.terrains, margins);
+  const fixedCoordinate = (entry, axis, name) => {
+    const margin = allowsBoundaryPlacement(entry) ? margins[axis] : 0;
+    return number(entry[axis], -margin, 1 + margin, name);
+  };
   if (!Array.isArray(value.events) || value.events.length > 2000) fail('Events must be an array of at most 2000 placements.');
   const events = value.events.map((event, i) => {
     const name = `Event ${i + 1}`;
@@ -2492,8 +2515,8 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
     const time = spawnPercent === undefined ? number(event.time, 0, Number.MAX_SAFE_INTEGER, `${name} time`) : 0;
     if (event.random !== undefined && typeof event.random !== 'boolean') fail(`${name} random location must be a boolean.`);
     const random = event.random === true;
-    const x = random ? undefined : number(event.x, 0, 1, `${name} X`);
-    const y = random ? undefined : number(event.y, 0, 1, `${name} Y`);
+    const x = random ? undefined : fixedCoordinate(event, 'x', `${name} X`);
+    const y = random ? undefined : fixedCoordinate(event, 'y', `${name} Y`);
     let group;
     if (event.group !== undefined) {
       const value = event.group;
@@ -2730,8 +2753,8 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
             override.spawner.region = spawnRegion(spawn.region, label);
           }
           if (spawn.x !== undefined || spawn.y !== undefined) {
-            override.spawner.x = number(spawn.x, 0, 1, `Brick override ${i + 1} spawn X`);
-            override.spawner.y = number(spawn.y, 0, 1, `Brick override ${i + 1} spawn Y`);
+            override.spawner.x = fixedCoordinate(spawn, 'x', `Brick override ${i + 1} spawn X`);
+            override.spawner.y = fixedCoordinate(spawn, 'y', `Brick override ${i + 1} spawn Y`);
                       if (spawn.kind === 'enemy' && isOctopusType(spawn.type)
                         && !terrains.some(terrain => terrain.type === 'water' && terrainContains(terrain, { x: override.spawner.x, y: override.spawner.y }))) {
                         fail(`Brick override ${i + 1}: place the Robo Octopus spawn point inside a water terrain region.`);
@@ -3334,8 +3357,8 @@ function brickRecharge(parts, bricks, perimeter, width, height) {
 }
 
 function boardDimensions(portrait = false, scale = 1, length = 8) {
-  const thickness = portrait ? 45 / scale : 45;
-  const pitch = (WIDTH - 2 * (8 + thickness + 8) - 8 * 7) / 8 + 8;
+  const thickness = portrait ? BRICK_THICKNESS / scale : BRICK_THICKNESS;
+  const pitch = (WIDTH - 2 * (BRICK_INSET + thickness + 8) - 8 * 7) / 8 + 8;
   const long = WIDTH + (length - 8) * pitch;
   return { width: portrait ? HEIGHT : long, height: portrait ? long : HEIGHT, pitch };
 }
@@ -3361,7 +3384,7 @@ function makeBricks(portrait = false, scale = 1, length = 8) {
   const add = (x, y, w, h, kind = 'normal') =>
     bricks.push({ id: bricks.length, x, y, w, h, kind, readyAt: 0 });
   const width = HEIGHT, height = boardDimensions(true, portrait ? scale : 1, length).height;
-  const inset = 8, gap = 8, thickness = portrait ? 45 / scale : 45;
+  const inset = BRICK_INSET, gap = 8, thickness = portrait ? BRICK_THICKNESS / scale : BRICK_THICKNESS;
   const columns = 5, rows = length;
   const sideStart = inset + thickness + gap;
   const horizontal = (width - inset * 2 - gap * (columns - 1)) / columns;
@@ -5290,7 +5313,7 @@ class Game {
   }
 
   bounds() {
-    const inset = 8 + 45 / this.scale + 25;
+    const inset = BRICK_INSET + BRICK_THICKNESS / this.scale + PLAYABLE_CLEARANCE;
     return {
       left: inset, top: inset, right: this.width - inset, bottom: this.height - inset,
     };
@@ -11103,6 +11126,7 @@ class Game {
 
 // Classic scripts work over file:// as well as HTTP; Node uses the same engine.
 const api = { Game, Cutscene, cameraAt, boardDimensions, CHARACTERS, SCENE_THEMES, SCENE_ACCESSORIES, SCENE_ACCESSORY_GROUPS, validateCutscene, INFO_GRAPHICS, validateLevelInfo, levelObjective, WIDTH, HEIGHT, DURATION, GOAL, SPEED, CONVEYOR_SPEED, SPAWN_SPACING, SOCCER_FRICTION, COW_SPEED, COW_EAT_DURATION, SHARPSHOOTER_BOW, OBSTRUCTION_RADIUS, OBSTRUCTION_PATTERNS, OBSTRUCTION_PRESETS, OBSTRUCTION_SIZES, obstructionGeometry, obstructionPresetGeometry, obstructionVertices, obstructionSurface, obstructionSpikes, COOLDOWNS, SLIMES, SHIELDS, CAT_SHIELDS, FOODS, ITEMS, CAT_BLOCK_MESSAGES, CAT_BLOCK_TRIGGERS, CAT_BRICK_TYPES, catBlockDescription, catBlockObjective, OBJECTS, SCHEDULE, LEVEL_DATA, LEVELS, SWORDS, HAMMERS, AXES, WEAPONS, PORTALS, CONTACT_SURFACES, brickEnabled, goalTiles, portalPairIssues, makeBricks, matchingBricks, brickContact, seamSealedParts, validateCustomLevel, snapWheel, turretGeometry, middleBrickInGroup, brickPerimeter, brickRegions, brickEditRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor };
+Object.assign(api, { allowsBoundaryPlacement, boundaryPlacementMargins });
 api.HAZARDS = HAZARDS;
 api.CAT_LADY_POINTER = CAT_LADY_POINTER;
 api.ROPE_DARTS = ROPE_DARTS;
