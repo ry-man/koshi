@@ -2,8 +2,8 @@
 'use strict';
 
 const { Game, LEVELS, CHARACTERS, WEAPONS, ITEMS, CAT_SHIELDS, CAT_BLOCK_MESSAGES, OBJECTS, COOLDOWNS, SLIMES, SHIELDS, FOODS, CONVEYOR_SPEED, COW_EAT_DURATION, brickEnabled, validateCustomLevel, levelObjective, brickRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor } = globalThis.KoshiGame;
-const { isBossType, SHARPSHOOTER_BOW, CAT_LADY_POINTER, YARN_TRAIL_LENGTH } = globalThis.KoshiGame;
-const { drawRoboCatLady, drawRoboCatLadyDeath, drawYarnUnravel } = globalThis.KoshiBrickVisuals;
+const { isBossType, SHARPSHOOTER_BOW, CAT_LADY_POINTER, YARN_TRAIL_LENGTH, SOCCER_SHOCK_DURATION } = globalThis.KoshiGame;
+const { drawRoboCatLady, drawRoboCatLadyDeath, drawSoccerLightning, drawYarnUnravel } = globalThis.KoshiBrickVisuals;
 const { decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, drawBoost, traceSawBlade, drawBarrier, drawCatCircle, drawSoccerBall, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawGoal, drawPaintbrush, drawPaintSplash, drawSurfBoard, drawIceSkate, drawWaterSplash, terrainPathData } = globalThis.KoshiBrickVisuals;
 const { GUIDE, LESSONS, Tutorial } = globalThis.KoshiLearning;
 const { SaveSlots, levelStats } = globalThis.KoshiSaves;
@@ -1412,7 +1412,7 @@ function syncUI() {
     toast.textContent = '';
     status.textContent = game.state === 'won' ? 'Level complete! Koshi is celebrating.' : 'Koshi needs another try.';
   }
-  if (ending && !endingMotion.matches && ending.elapsed < ending.duration) return;
+  if (ending && (game.eightBallBeams?.length || (!endingMotion.matches && ending.elapsed < ending.duration))) return;
   if (game.roguelike && ['won', 'lost'].includes(game.state) && !ending.resultsShown) {
     ending.resultsShown = true;
     ending.mapReturned = true;
@@ -2357,7 +2357,7 @@ function drawEquippedCatShield(x, y, radius, color) {
 }
 
 function updateEnding(seconds) {
-  if (!ending || ending.game !== game || document.hidden || document.querySelector('dialog[open]')) return;
+  if (!ending || ending.game !== game || game.eightBallBeams?.length || document.hidden || document.querySelector('dialog[open]')) return;
   ending.elapsed = Math.min(ending.duration, ending.elapsed + Math.max(0, Math.min(seconds, .1)));
 }
 
@@ -2399,6 +2399,21 @@ function drawGoalSpark(ctx, effect) {
     ctx.lineWidth = i % 2 ? 3 : 2;
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+function drawEightBallBeam(ctx, beam, cat) {
+  const progress = Math.min(1, beam.age / beam.travel);
+  const x = beam.x + (cat.x - beam.x) * progress;
+  const y = beam.y + (cat.y - beam.y) * progress;
+  ctx.save();
+  ctx.globalAlpha *= Math.max(0, 1 - (beam.age - progress * beam.travel) / .18);
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(beam.x, beam.y); ctx.lineTo(x, y);
+  ctx.strokeStyle = '#dd243b'; ctx.shadowColor = '#ff303e'; ctx.shadowBlur = 12; ctx.lineWidth = 8; ctx.stroke();
+  ctx.strokeStyle = '#ffb2b9'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, progress < 1 ? 5 : 12, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe1e3'; ctx.fill();
   ctx.restore();
 }
 
@@ -2885,7 +2900,7 @@ function render(now) {
       ctx.restore();
     }
     drawRobot(enemy, null, game.enemyDamageProgress(enemy), game.terrains);
-    if (enemy.asleep) {
+    if (enemy.asleep && !(enemy.shockedUntil > game.elapsed)) {
       ctx.save(); ctx.fillStyle = '#d7c3ff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('Z z', enemy.x + 19, enemy.y - enemy.radius - 6); ctx.restore();
     }
@@ -2946,7 +2961,15 @@ function render(now) {
   for (const effect of game.brickSplits ?? []) drawBrickSplitSmoke(effect);
   for (const drop of game.weaponDrops) if (visible(drop, 100)) drawWeaponDrop(drop);
   for (const pickup of game.pickups) if (visible(pickup, 160)) drawPickupPop(pickup);
-  if (ending?.game === game && ending.state === game.state && !endingMotion.matches) {
+  for (const enemy of visibleRobots) {
+    const remaining = enemy.shockedUntil - game.elapsed;
+    if (remaining > 1e-9) {
+      drawSoccerLightning(ctx, enemy.x, enemy.y, Math.max(10, Math.min(22, enemy.radius * .7)),
+        remaining / SOCCER_SHOCK_DURATION);
+    }
+  }
+  for (const beam of game.eightBallBeams ?? []) drawEightBallBeam(ctx, beam, game.cat);
+  if (ending?.game === game && ending.state === game.state && !game.eightBallBeams?.length && !endingMotion.matches) {
     for (const effect of game.brickStamps ?? []) drawBrickStamp(effect, game);
     drawEnding();
     ctx = boardCtx;

@@ -1944,7 +1944,7 @@ function renderBoard() {
       marker.append(image, label);
     } else if (event.kind === 'object' && OBJECTS[event.type].soccer) {
       const ball = previewGame.createSoccerBall(point, event.type);
-      const frameSize = ball.radius * 2 + 4;
+      const frameSize = Math.ceil(ball.radius * (OBJECTS[event.type].spikeBall ? 2.36 : 2)) + 4;
       marker.classList.add('soccer-marker');
       marker.style.width = `${frameSize / previewGame.width * 100}%`;
       marker.style.height = `${frameSize / previewGame.height * 100}%`;

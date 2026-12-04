@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, LEVELS, SOCCER_FRICTION, OBJECTS, validateCustomLevel, brickRegions, goalTiles, levelObjective } = require('../src/game.js');
-const { spawnSymbol, spawnColor, drawSoccerBall, drawYarnUnravel } = require('../src/brick-visuals.js');
+const { spawnSymbol, spawnColor, drawSoccerBall, drawSoccerLightning, drawYarnUnravel } = require('../src/brick-visuals.js');
 const { Tutorial, LESSONS } = require('../src/learning.js');
 
 const blank = () => ({ version: 1, id: 'Soccer test', duration: 60, goal: 1000, heartCost: null, brickSet: 1, events: [] });
@@ -561,6 +561,145 @@ test('both beanbag sizes stop sooner but rebound far enough off bricks for a fol
     roll(game, .05);
     assert.ok(ordinary.vy > 290, 'ordinary wall bounce remains lively');
   }
+});
+
+test('Koshi kicks both spike ball sizes like ordinary balls but takes damage on contact', () => {
+  for (const size of ['', '-jumbo']) {
+    const kick = type => {
+      const game = arena();
+      const shot = game.createSoccerBall({ x: 400, y: 300 }, type);
+      game.soccerBalls = [shot];
+      Object.assign(game.cat, { x: 300, y: 300, vx: 400 });
+      game.update(.2);
+      return { hearts: game.hearts, catVx: game.cat.vx, x: shot.x, vx: shot.vx };
+    };
+    const standard = kick(`soccer-ball${size}`);
+    assert.ok(standard.x > 400 && standard.vx > 0);
+    assert.deepEqual(kick(`soccer-ball-spike${size}`), { ...standard, hearts: standard.hearts - 1 });
+  }
+});
+
+test('electro balls shock enemies on a rebound and freeze their movement and behavior for ten seconds', () => {
+  for (const [size, type] of [['', 'mouse'], ['-jumbo', 'boss']]) {
+    const game = arena();
+    const enemy = game.createCustomSpawn({ kind: 'enemy', type, x: .6, y: .5 })[0];
+    Object.assign(enemy, { x: 470, y: 300 });
+    game.robots = [enemy];
+    const ballType = `soccer-ball-electro${size}`;
+    const electro = game.createSoccerBall({ x: enemy.x - enemy.radius - OBJECTS[ballType].radius - 10, y: enemy.y }, ballType);
+    electro.vx = 400;
+    game.soccerBalls = [electro];
+    game.update(.08);
+    assert.ok(electro.vx < 0, 'the ball rebounds from the enemy');
+    assert.ok(enemy.shockedUntil > 10 && enemy.shockedUntil < 10.08);
+    const frozen = [enemy.x, enemy.y, enemy.age];
+    game.soccerBalls = [];
+    game.update(enemy.shockedUntil - game.elapsed - .02);
+    assert.deepEqual([enemy.x, enemy.y, enemy.age], frozen);
+    game.pause(); game.update(5); game.resume();
+    assert.ok(game.enemyShocked(enemy), 'pausing does not consume shock time');
+    game.update(.05);
+    assert.equal(game.enemyShocked(enemy), false);
+    assert.ok(enemy.age > frozen[2], 'enemy resumes its own behavior');
+  }
+});
+
+test('the shock bolt drains downward without shrinking or shifting its artwork', () => {
+  const clips = [], tips = [];
+  let fills = 0;
+  const ctx = {
+    save() {}, restore() {}, translate() {}, scale() {}, beginPath() {}, closePath() {}, clip() {}, stroke() {},
+    rect(x, y, w, h) { clips.push({ top: y, bottom: y + h }); },
+    moveTo(x, y) { tips.push([x, y]); },
+    lineTo() {}, fill() { fills++; },
+  };
+  drawSoccerLightning(ctx, 10, 20, 16, 1);
+  assert.equal(clips.length, 0, 'new shocks draw the entire bolt');
+  drawSoccerLightning(ctx, 10, 20, 16, .5);
+  drawSoccerLightning(ctx, 10, 20, 16, .25);
+  assert.deepEqual(clips, [{ top: 0, bottom: 1.06 }, { top: .53, bottom: 1.06 }]);
+  assert.ok(tips.every(([x, y]) => x === tips[0][0] && y === tips[0][1]), 'the clip moves while the bolt stays centered');
+  drawSoccerLightning(ctx, 10, 20, 16, 0);
+  assert.equal(fills, 3, 'no bolt remains when shock expires');
+});
+
+test('8-balls score in team and ordinary goals and charge one heart after a one-second beam', () => {
+  for (const [size, winning, hearts] of [['', true, 1], ['-jumbo', false, 2], ['', false, 1]]) {
+    const game = arena({}, { ...blank(), goal: 0, goalsGoal: winning ? 1 : 2 });
+    const target = edgeBrick(game, 'top');
+    target.kind = 'goal'; if (!winning) target.goalTeam = 'enemy';
+    const shot = game.createSoccerBall({ x: target.x + target.w / 2, y: target.y + target.h + 35 },
+      `soccer-ball-eight${size}`);
+    shot.vy = -400;
+    game.soccerBalls = [shot];
+    game.hearts = hearts;
+    game.update(.1);
+    assert.equal(game.goals, 1);
+    assert.equal(game.state, winning ? 'won' : 'playing');
+    assert.equal(game.hearts, hearts, 'scoring itself does not damage Koshi');
+    if (!winning) assert.equal(game.teamKoshiGoals, 1);
+    const beam = game.eightBallBeams[0];
+    assert.equal(beam.x, game.goalEffects[0].x);
+    assert.equal(beam.y, game.goalEffects[0].y);
+    game.update(.99 - beam.age);
+    assert.equal(game.hearts, hearts);
+    game.update(.02);
+    assert.equal(game.hearts, hearts - 1);
+    assert.equal(game.state, winning ? 'won' : hearts === 1 ? 'lost' : 'playing');
+    game.update(.2);
+    assert.equal(game.hearts, hearts - 1, 'the beam only hits once');
+    assert.equal(game.eightBallBeams.length, 0);
+  }
+});
+
+test('both Chaos Ball sizes start at rest, keep rolling after a kick, and never slow on rebounds', () => {
+  for (const size of ['', '-jumbo']) {
+    const game = arena(), z = 300;
+    const type = `soccer-ball-chaos${size}`;
+    const chaos = game.createSoccerBall({ x: 400, y: z }, type);
+    game.soccerBalls = [chaos];
+    roll(game, .2);
+    assert.deepEqual([chaos.x, chaos.vx], [400, 0]);
+
+    Object.assign(game.cat, { x: 300, y: z, vx: 300 });
+    game.update(.25);
+    const kickSpeed = chaos.vx;
+    assert.ok(kickSpeed > 0);
+    game.cat.x = 150; game.cat.y = 150; game.cat.vx = 0;
+    const x = chaos.x;
+    roll(game, .25);
+    assert.ok(Math.abs(chaos.x - x - kickSpeed * .25) < 1e-6);
+
+    const launch = (vx, target) => {
+      Object.assign(chaos, { x: 400, y: z, vx, vy: 0 });
+      game.soccerBalls = [chaos];
+      game.bumpers = []; game.robots = [];
+      if (target === 'blue' || target === 'red') {
+        game.bumpers = [game.createBumper({ x: 475, y: z }, `bumper-${target}`)];
+      } else if (target === 'enemy') {
+        const [enemy] = game.createCustomSpawn({ kind: 'enemy', type: 'mouse', x: .6, y: .5 });
+        Object.assign(enemy, { x: 475, y: z }); game.robots = [enemy];
+      } else ball(game, 475, z);
+      roll(game, .23);
+      return chaos.vx;
+    };
+    for (const target of ['blue', 'enemy', 'ball']) {
+      assert.ok(Math.abs(launch(300, target) + 300) < 1e-6, `${type} rebounds without losing speed against ${target}`);
+    }
+    assert.ok(Math.abs(launch(400, 'red') + 500) < 1e-6, 'red bumpers can speed it up');
+    assert.ok(Math.abs(launch(600, 'red') + 650) < 1e-6, 'speed gains are capped');
+  }
+});
+
+test('a moving Chaos Ball keeps its speed even when it is the target of an oblique ball collision', () => {
+  const game = arena(), chaos = game.createSoccerBall({ x: 460, y: 300 }, 'soccer-ball-chaos');
+  chaos.vx = -300;
+  const cue = ball(game, 410, 292);
+  cue.vx = 100;
+  game.soccerBalls.push(chaos);
+  roll(game, .06);
+  assert.ok(cue.vx < 0 && chaos.vx > 0, 'both balls rebound');
+  assert.ok(Math.hypot(chaos.vx, chaos.vy) >= 300 - 1e-6);
 });
 
 test('Koshi kicks yarn balls through their full hit count, shrinking them until they disappear on contact', () => {

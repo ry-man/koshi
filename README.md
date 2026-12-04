@@ -2834,7 +2834,7 @@ Koshi can push balls out of corners: kicks near two enclosing walls redirect
 the ball inward, since his larger head cannot get behind a cornered ball.
 Untouched balls remain stationary; ordinary wall rebounds and goal shots are unchanged.
 Kicks are capped at 650 game units/second; enemy rebounds retain 80% of the
-normal relative speed. Enemy movement and health are not changed by ball contact.
+normal relative speed. Ordinary ball contact does not affect enemy movement or health.
 Balls may be scheduled placements or single-use spawning-brick objects.
 
 Custom levels can also place jumbo and explosive balls, including explosive
@@ -2864,13 +2864,28 @@ Beanbag balls come in normal and jumbo sizes, with multicolored stitched panels.
 They slow down four times as quickly as normal balls. They bounce off bricks
 with enough speed to roll back into play, but barely rebound off other objects.
 
+Koshi can kick spike soccer balls normally, but contact hurts him. Electro soccer
+balls have metallic panels and a yellow lightning bolt. They freeze any enemy
+they bounce off for 10 seconds. The bolt above the shocked enemy drains from
+top to bottom and disappears as the enemy is released. An 8-Ball
+scores normally in any goal, then sends a red beam that takes one heart from
+Koshi after one second, even through shields. The beam cannot undo a win
+earned by scoring the goal. All three ball types come in normal and jumbo sizes.
+
+Chaos Balls come in normal and jumbo sizes, marked with an exclamation point
+inside a rainbow sunburst. Once set in motion, they never lose speed from
+rolling or collisions. They can speed up to 650 game units per second.
+
 The editor's Soccer Ball picker and spawning bricks offer all variants. Their object types
 are `soccer-ball`, `soccer-ball-blue`, `soccer-ball-green`, `soccer-ball-red`,
 `soccer-ball-jumbo`, `soccer-ball-jumbo-blue`, `soccer-ball-jumbo-green`,
 `soccer-ball-jumbo-red`, `soccer-ball-yarn-red`, `soccer-ball-yarn-green`,
 `soccer-ball-yarn-blue`, `soccer-ball-paint-red`, `soccer-ball-paint-green`,
 `soccer-ball-paint-blue`, `soccer-ball-paint-jumbo-red`, `soccer-ball-paint-jumbo-green`,
-`soccer-ball-paint-jumbo-blue`, `soccer-ball-beanbag`, and `soccer-ball-beanbag-jumbo`.
+`soccer-ball-paint-jumbo-blue`, `soccer-ball-beanbag`, `soccer-ball-beanbag-jumbo`,
+`soccer-ball-spike`, `soccer-ball-spike-jumbo`, `soccer-ball-electro`,
+`soccer-ball-electro-jumbo`, `soccer-ball-eight`, `soccer-ball-eight-jumbo`,
+`soccer-ball-chaos`, and `soccer-ball-chaos-jumbo`.
 
 A Goal (`kind: "goal"`) replaces a boundary brick with top-down white netting
 and a silver metal frame, open toward the board. It remains solid to Koshi and

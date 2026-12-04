@@ -205,17 +205,44 @@ for (const [size, label, radius] of [['', '', 16], ['-jumbo', 'Jumbo ', 32]]) {
   }
   OBJECTS[`soccer-ball-beanbag${size}`] = { name: `${label}Beanbag Ball`, icon: '⚽',
     soccer: true, radius, color: '#e7aa25', beanbag: true };
+  OBJECTS[`soccer-ball-spike${size}`] = { name: `${label}Spike Soccer Ball`, icon: '⚽',
+    soccer: true, radius, color: '#f1f3f2', spikeBall: true };
+  OBJECTS[`soccer-ball-electro${size}`] = { name: `${label}Electro Soccer Ball`, icon: '⚽',
+    soccer: true, radius, color: '#cfb534', electroBall: true };
+  OBJECTS[`soccer-ball-eight${size}`] = { name: `${label}8-Ball`, icon: '🎱',
+    soccer: true, radius, color: '#24262a', eightBall: true };
+  OBJECTS[`soccer-ball-chaos${size}`] = { name: `${label}Chaos Ball`, icon: '⚽',
+    soccer: true, radius, color: '#8a52d3', chaosBall: true };
 }
 function needsBrickSpawnClearance(type) {
   return type === 'ditto-stamp' || type === 'saw-blade' || type === 'chisel' || type === 'scrambler'
     || Boolean(ITEMS[type]?.paintUses);
 }
 const SOCCER_FRICTION = 100;
+const SOCCER_MAX_SPEED = 650;
 const BEANBAG_FRICTION = 400;
 const BEANBAG_RESTITUTION = .12;
 const BEANBAG_WALL_RESTITUTION = .7;
+const SOCCER_SHOCK_DURATION = 10;
+const EIGHT_BALL_BEAM_TRAVEL = 1;
 function soccerFriction(ball) {
-  return OBJECTS[ball.type].beanbag ? BEANBAG_FRICTION : SOCCER_FRICTION;
+  const { chaosBall, beanbag } = OBJECTS[ball.type];
+  return chaosBall ? 0 : beanbag ? BEANBAG_FRICTION : SOCCER_FRICTION;
+}
+
+function limitSoccerSpeed(ball, minimum, nx, ny) {
+  const speed = Math.hypot(ball.vx, ball.vy);
+  if (speed < minimum) {
+    // Restoring lost speed must not launch the ball back into the surface it just hit.
+    if (speed < 1e-9) {
+      ball.vx = nx * minimum; ball.vy = ny * minimum;
+    } else {
+      Object.assign(ball, reflectVelocity(ball.vx, ball.vy, { x: nx, y: ny }));
+      ball.vx *= minimum / speed; ball.vy *= minimum / speed;
+    }
+  } else if (speed > SOCCER_MAX_SPEED) {
+    ball.vx *= SOCCER_MAX_SPEED / speed; ball.vy *= SOCCER_MAX_SPEED / speed;
+  }
 }
 const YARN_TRAIL_LENGTH = 192;
 const YARN_TRAIL_SPACING = 4;
@@ -3995,6 +4022,7 @@ class Game {
     this.obstructions = [];
     this.obstructionDestructions = [];
     this.goalEffects = [];
+    this.eightBallBeams = [];
     this.yarnUnravels = [];
     this.activationsRemaining = this.level.activationLimit ?? null;
     this.boomHelmet = null;
@@ -6318,13 +6346,13 @@ class Game {
       return limits;
     };
     const actors = [{ ...this.cat, oldX: startX, oldY: startY, kick: true },
-      ...this.robots.filter(enemy => enemy.type !== 'robo-koshi').flatMap(enemy => {
+      ...this.robots.flatMap(enemy => {
         const old = previousEnemies.get(enemy);
-        if (enemy.type !== 'snake') return [{ ...enemy, ...(enemy.type === 'striker' ? { source: enemy } : {}),
+        if (enemy.type !== 'snake') return [{ ...enemy, source: enemy,
           oldX: old?.x ?? enemy.x, oldY: old?.y ?? enemy.y }];
         const before = old?.segments ?? this.snakeSegments(enemy);
         return this.snakeSegments(enemy).map((segment, index) => ({
-          ...segment, radius: segment.radius + (index ? 5 : 0), oldX: before[index].x, oldY: before[index].y,
+          ...segment, source: enemy, radius: segment.radius + (index ? 5 : 0), oldX: before[index].x, oldY: before[index].y,
         }));
       })];
     const removed = new Set(), detonations = [], teamScorings = [];
@@ -6346,7 +6374,8 @@ class Game {
     const tickTime = this.tickStart?.time ?? this.elapsed - dt;
     this.soccerBalls = this.soccerBalls.filter(ball => {
       if (removed.has(ball)) return false;
-      const { paint, beanbag } = OBJECTS[ball.type];
+      const { paint, beanbag, spikeBall, electroBall, eightBall, chaosBall } = OBJECTS[ball.type];
+      if (chaosBall) limitSoccerSpeed(ball, 0, 0, 0);
       const friction = soccerFriction(ball), restitution = beanbag ? BEANBAG_RESTITUTION : 1;
       const wallRestitution = beanbag ? BEANBAG_WALL_RESTITUTION : 1;
       contain(ball, wallRestitution);
@@ -6369,7 +6398,7 @@ class Game {
       let remaining = activeTime;
       for (let bounce = 0; remaining > 1e-9 && bounce < 12; bounce++) {
         const speed = Math.hypot(ball.vx, ball.vy);
-        const movingTime = Math.min(remaining, speed / friction);
+        const movingTime = friction ? Math.min(remaining, speed / friction) : remaining;
         const travel = Math.max(0, speed * movingTime - friction * movingTime * movingTime / 2);
         const dx = speed ? ball.vx / speed * travel : 0, dy = speed ? ball.vy / speed * travel : 0;
         let contact = 1, obstacle = null, actorHit = null, objectHit = null, goal = false;
@@ -6393,6 +6422,7 @@ class Game {
         }
         const elapsed = activeTime - remaining;
         for (const actor of actors) {
+          if (actor.type === 'robo-koshi' && !electroBall) continue;
           const avx = (actor.x - actor.oldX) / dt, avy = (actor.y - actor.oldY) / dt;
           const ax = actor.oldX + avx * elapsed, ay = actor.oldY + avy * elapsed;
           // Shrinkage alone must not turn a sustained push into a new kick.
@@ -6416,6 +6446,7 @@ class Game {
           const team = this.bricks[obstacle.id].goalTeam;
           if (team) teamScorings.push({ team, time: activeTime - remaining });
           this.goalEffects.push({ x: ball.x, y: ball.y, age: 0, duration: .65 });
+          if (eightBall) this.eightBallBeams.push({ x: ball.x, y: ball.y, age: 0, travel: EIGHT_BALL_BEAM_TRAVEL });
           removed.add(ball);
           return false;
         }
@@ -6426,6 +6457,7 @@ class Game {
           const { kind, target } = objectHit;
           ({ normal } = surface(ball, objectHit));
           if (kind === 'ball') {
+            const targetMinimum = OBJECTS[target.type].chaosBall ? Math.hypot(target.vx, target.vy) : 0;
             const incoming = (ball.vx - target.vx) * normal.x + (ball.vy - target.vy) * normal.y;
             if (incoming < 0) {
               if (wearYarnBall(target, hitTime, this.yarnUnravels)) removed.add(target);
@@ -6440,6 +6472,7 @@ class Game {
               ball.vx += impulse / mass * normal.x; ball.vy += impulse / mass * normal.y;
               target.vx -= impulse / targetMass * normal.x; target.vy -= impulse / targetMass * normal.y;
             }
+            limitSoccerSpeed(target, targetMinimum, -normal.x, -normal.y);
           } else {
             Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal, restitution));
             if (kind === 'bumper') {
@@ -6447,10 +6480,6 @@ class Game {
               target.hitAt = this.elapsed;
               target.hitNormal = normal;
             }
-          }
-          for (const moving of kind === 'ball' ? [ball, target] : [ball]) {
-            const limit = Math.hypot(moving.vx, moving.vy);
-            if (limit > 650) { moving.vx *= 650 / limit; moving.vy *= 650 / limit; }
           }
         } else if (actorHit) {
           const { actor, ax, ay, avx, avy } = actorHit;
@@ -6462,6 +6491,11 @@ class Game {
               : { x: 1, y: 0 };
           const incoming = (ball.vx - avx) * normal.x + (ball.vy - avy) * normal.y;
           if (incoming < 0) {
+            if (actor.kick && spikeBall && !this.roguelike?.spikeImmunity) this.takeDamage();
+            if (electroBall && actor.source) {
+              actor.source.shockedUntil = hitTime + SOCCER_SHOCK_DURATION;
+              if (actor.source === this.catLadyLaserOwner) this.endCatLadyLaser();
+            }
             if (actor.kick && ball.yarnHits !== undefined && !ball.yarnCatContact) {
               if (wearYarnBall(ball, hitTime, this.yarnUnravels)) {
                 removed.add(ball);
@@ -6469,7 +6503,7 @@ class Game {
               }
               ball.yarnCatContact = true;
             }
-            if (actor.type === 'striker' && !actor.asleep && !actor.afraid) {
+            if (actor.type === 'striker' && !actor.asleep && !actor.afraid && !this.enemyShocked(actor.source)) {
               actor.source.strikerState = 'hit-pause';
               actor.source.strikerTimer = 1.2;
               actor.source.strikerBall = null;
@@ -6491,8 +6525,6 @@ class Game {
               }
             }
           }
-          const limit = Math.hypot(ball.vx, ball.vy);
-          if (limit > 650) { ball.vx *= 650 / limit; ball.vy *= 650 / limit; }
           const overlap = Math.max(0, ball.radius + actor.radius - distance);
           ball.x += normal.x * overlap; ball.y += normal.y * overlap;
         } else {
@@ -6503,6 +6535,7 @@ class Game {
           }
           Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal, obstacle.barrier ? restitution : wallRestitution));
         }
+        if (chaosBall || actorHit || objectHit) limitSoccerSpeed(ball, chaosBall ? nextSpeed : 0, normal.x, normal.y);
         ball.x += normal.x * .01; ball.y += normal.y * .01;
         contain(ball, wallRestitution);
       }
@@ -6551,6 +6584,24 @@ class Game {
         return effect.age < effect.duration - 1e-9;
       });
     }
+    this.eightBallBeams = this.eightBallBeams.filter(beam => {
+      const previous = beam.age;
+      beam.age += seconds;
+      if (previous < beam.travel - 1e-9 && beam.age >= beam.travel - 1e-9
+        && (this.state === 'playing' || this.state === 'won') && this.hearts > 0) {
+        this.hearts--;
+        this.tookDamage = true;
+        if (this.state === 'playing') {
+          this.popBubbleTrap();
+          this.invulnerableUntil = Math.max(this.invulnerableUntil, this.elapsed + DAMAGE_DURATION);
+        }
+      }
+      return beam.age < beam.travel + .18;
+    });
+  }
+
+  enemyShocked(enemy) {
+    return enemy.shockedUntil > this.elapsed + 1e-9;
   }
 
   spawnEnemies(event) {
@@ -7225,7 +7276,7 @@ class Game {
         ballAlong - Math.max(area.start, Math.min(area.end, ballAlong)));
       if (distance < nearest && (ballNormal - area.face) * area.inward >= 0) {
         const speed = Math.hypot(ball.vx, ball.vy);
-        const lookahead = Math.min(.6, speed / friction);
+        const lookahead = friction ? Math.min(.6, speed / friction) : .6;
         const travelTime = speed ? lookahead - friction * lookahead * lookahead / (2 * speed) : 0;
         nearbyTarget = ballAlong + (area.vertical ? ball.vy : ball.vx) * travelTime;
         nearest = distance;
@@ -7234,7 +7285,7 @@ class Game {
       if (velocity * area.inward >= -1e-9) continue;
       const normal = area.vertical ? ball.x : ball.y;
       const time = (area.normal - normal) / velocity;
-      const stoppingTime = Math.hypot(ball.vx, ball.vy) / friction;
+      const stoppingTime = friction ? Math.hypot(ball.vx, ball.vy) / friction : Infinity;
       const intercept = (area.vertical ? ball.y : ball.x) + (area.vertical ? ball.vy : ball.vx) * time;
       if (time < 0 || time > stoppingTime / 2 || time >= earliest
         || intercept < area.start - enemy.radius || intercept > area.end + enemy.radius) continue;
@@ -7913,7 +7964,7 @@ class Game {
     this.catLadyShots = [];
     if (this.state !== 'playing') return;
     for (const enemy of shots) {
-      if (enemy === this.catLadyLaserOwner || !this.robots.includes(enemy)) continue;
+      if (enemy === this.catLadyLaserOwner || !this.robots.includes(enemy) || this.enemyShocked(enemy)) continue;
       const beam = this.catLadyLaser(enemy);
       const { x, y } = beam.end;
       if (this.level.autoscroll) {
@@ -9360,7 +9411,7 @@ class Game {
     let vx = 0, vy = 0;
     let bounds;
     for (const enemy of this.robots) {
-      if (enemy.type !== 'robo-star') continue;
+      if (enemy.type !== 'robo-star' || this.enemyShocked(enemy)) continue;
       const time = enemy.starState === 'hole' ? Math.min(dt, ROBO_STAR_DURATIONS.hole - enemy.starTime)
         : enemy.starState === 'implode' ? Math.max(0, dt - (ROBO_STAR_DURATIONS.implode - enemy.starTime)) : 0;
       if (time <= 0) continue;
@@ -9383,7 +9434,7 @@ class Game {
   }
 
   turnEnemyFromContact(enemy, nx, ny) {
-    if (enemy.catLadyBeam || ['wheel', 'snake', 'robo-cow'].includes(enemy.type) || (enemy.type === 'mouse' && enemy.resting)
+    if (this.enemyShocked(enemy) || enemy.catLadyBeam || ['wheel', 'snake', 'robo-cow'].includes(enemy.type) || (enemy.type === 'mouse' && enemy.resting)
       || (!enemy.afraid && enemy.type === 'ram' && enemy.state === 'targeting')) return;
     const angle = enemy.type === 'ram' && !enemy.afraid ? enemy.angle : enemy.phase;
     const vx = Math.cos(angle), vy = Math.sin(angle);
@@ -9406,9 +9457,10 @@ class Game {
       enemy.x = Math.max(bounds.left, Math.min(bounds.right, enemy.x));
       enemy.y = Math.max(bounds.top, Math.min(bounds.bottom, enemy.y));
     };
-    const fixedA = a.catLadyBeam || isBossType(a.type), fixedB = b.catLadyBeam || isBossType(b.type);
+    const shockedA = this.enemyShocked(a.owner ?? a), shockedB = this.enemyShocked(b.owner ?? b);
+    const fixedA = shockedA || a.catLadyBeam || isBossType(a.type), fixedB = shockedB || b.catLadyBeam || isBossType(b.type);
     if (fixedA || fixedB) {
-      if ((a.catLadyBeam || b.catLadyBeam) && fixedA && fixedB) return;
+      if ((shockedA || shockedB || a.catLadyBeam || b.catLadyBeam) && fixedA && fixedB) return;
       const other = fixedA ? b : a, sign = fixedA ? -1 : 1;
       other.x += sign * nx * overlap; other.y += sign * ny * overlap;
       clamp(other);
@@ -9567,6 +9619,7 @@ class Game {
       for (let i = 0; i < this.robots.length; i++) {
         for (let j = i + 1; j < this.robots.length; j++) {
           const a = this.robots[i], b = this.robots[j];
+          if (this.enemyShocked(a) && this.enemyShocked(b)) continue;
           if (a.type === 'robo-koshi' || b.type === 'robo-koshi' || frogAirborne(a) || frogAirborne(b)
             || roboStarAnchored(a) || roboStarAnchored(b)) continue;
           if (this.octopusSubmerged(a) || this.octopusSubmerged(b)) continue;
@@ -9630,7 +9683,7 @@ class Game {
       const before = previous.get(snake).segments ?? this.snakeSegments({ ...snake, distance: previous.get(snake).distance });
       for (const segment of segmentsFor(snake).slice(1)) {
         for (const other of roaming) {
-          if (other.type === 'robo-cow' && other.cowEating) continue;
+          if (this.enemyShocked(other) || (other.type === 'robo-cow' && other.cowEating)) continue;
           const old = previous.get(other), oldSegment = before[segment.index];
           const x = old.x - oldSegment.x, y = old.y - oldSegment.y;
           const dx = other.x - segment.x - x, dy = other.y - segment.y - y;
@@ -9823,7 +9876,7 @@ class Game {
         if (enemy.type !== 'jackolantern' && enemy.type !== 'bucket') continue;
         enemy.asleep = this.enemiesSleepUntil > this.elapsed + 1e-9;
         enemy.afraid = this.maskActive;
-        if (enemy.asleep) continue;
+        if (enemy.asleep || this.enemyShocked(enemy)) continue;
         if (enemy.type === 'jackolantern') this.updateJackolanternWaves(enemy, dt, parts, startX, startY);
         else this.updateBucketBombs(enemy, dt, parts);
       }
@@ -9861,12 +9914,14 @@ class Game {
       ...(enemy.type === 'snake' ? { segments: this.snakeSegments(enemy) } : {}) });
     const previous = new Map(this.robots.map(enemy => [enemy, snapshot(enemy)]));
     for (const enemy of this.robots) {
+      if (this.enemyShocked(enemy)) continue;
       if (!enemy.catLadyBeam && enemy.type !== 'snake' && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog'
         && !roboStarAnchored(enemy)) this.clearBarrierOverlap(enemy, fences);
       if (enemy.type === 'robo-trash-bin') this.containTrashBin(enemy);
       if (enemy.type !== 'goalie') previous.set(enemy, snapshot(enemy));
     }
     for (const enemy of this.robots) {
+      if (this.enemyShocked(enemy)) { enemy.fleeMoving = false; continue; }
       enemy.age += dt;
       if (enemy.type === 'tom-frog') {
         const airborne = frogAirborne(enemy);
@@ -9958,7 +10013,7 @@ class Game {
     }
     if (binNavigation) binNavigation.remainingSearches = undefined;
     for (const enemy of this.robots) {
-      if (!enemy.catLadyBeam && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog'
+      if (!this.enemyShocked(enemy) && !enemy.catLadyBeam && enemy.type !== 'robo-koshi' && enemy.type !== 'tom-frog'
         && !roboStarAnchored(enemy)) this.blockEnemyWithObstructions(enemy, previous.get(enemy));
     }
     this.binCollisionNavigation = binNavigation;
@@ -9966,7 +10021,7 @@ class Game {
     this.binCollisionNavigation = null;
     this.resolveSnakeBodyCollisions(previous);
     for (const enemy of this.robots) {
-      if (enemy.catLadyBeam || enemy.type === 'robo-koshi' || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
+      if (this.enemyShocked(enemy) || enemy.catLadyBeam || enemy.type === 'robo-koshi' || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
       if (enemy.type === 'snake') this.blockSnakeWithBarriers(enemy, previous.get(enemy), fences);
       else {
         if (enemy.type !== 'robo-cow' || enemy.afraid) this.blockEnemyWithBarriers(enemy, previous.get(enemy), fences);
@@ -9976,7 +10031,7 @@ class Game {
     }
     for (const enemy of this.robots) {
       const old = previous.get(enemy);
-      if (enemy.catLadyBeam || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
+      if (this.enemyShocked(enemy) || enemy.catLadyBeam || enemy.type === 'tom-frog' || roboStarAnchored(enemy)) continue;
       if (enemy.roboPathTarget) {
         enemy.x = enemy.roboPathTarget.x;
         enemy.y = enemy.roboPathTarget.y;
@@ -10075,7 +10130,7 @@ class Game {
     }
     this.updateSoccerBalls(dt, startX, startY, previous);
     this.updateBossProjectiles(dt, startX, startY);
-    for (const enemy of this.robots) if (enemy.type === 'snake') this.updateSnakeTrail(enemy);
+    for (const enemy of this.robots) if (enemy.type === 'snake' && !this.enemyShocked(enemy)) this.updateSnakeTrail(enemy);
     this.updateRopeDart(dt, previous);
     const isolated = this.isolatedLoveBugs(fences);
     this.robots = this.robots.filter(enemy => {
@@ -10085,7 +10140,8 @@ class Game {
     });
     this.robots = this.robots.filter(enemy => {
       const old = previous.get(enemy);
-      if (enemy.type === 'snake') {
+      const shocked = this.enemyShocked(enemy);
+      if (enemy.type === 'snake' && !shocked) {
         const oldSegments = old.segments;
         const segments = this.snakeSegments(enemy);
         for (let index = 1; index < 4; index++) {
@@ -10095,7 +10151,7 @@ class Game {
       }
       const distance = distanceToSegment(0, 0, startX - old.x, startY - old.y, this.cat.x - enemy.x, this.cat.y - enemy.y);
       if (roboStarAnchored(enemy)) {
-        if (enemy.starState === 'hole' && distance <= this.cat.radius + enemy.radius) {
+        if (!shocked && enemy.starState === 'hole' && distance <= this.cat.radius + enemy.radius) {
           enemy.starState = 'reform';
           enemy.starTime = enemy.starProgress = 0;
         }
@@ -10109,7 +10165,7 @@ class Game {
         // A landing is a ground impact, not a damaging path from the frog's old location.
         const contactDistance = enemy.type === 'tom-frog'
           ? Math.hypot(this.cat.x - enemy.x, this.cat.y - enemy.y) : distance;
-        if (enemy.state !== 'sleep' && contactDistance <= this.cat.radius + enemy.radius && this.enemyDamageProgress(enemy) === null) this.takeDamage();
+        if (!shocked && enemy.state !== 'sleep' && contactDistance <= this.cat.radius + enemy.radius && this.enemyDamageProgress(enemy) === null) this.takeDamage();
         return true;
       }
       if (enemy.type !== 'robo-love-bug' && !this.octopusSubmerged(enemy) && !this.activeTurret
@@ -10138,7 +10194,7 @@ class Game {
         enemy.touching = Math.hypot(this.cat.x - enemy.x, this.cat.y - enemy.y) <= this.cat.radius + enemy.radius;
         return true;
       }
-      if (!['goalie', 'striker'].includes(enemy.type) && !this.octopusSubmerged(enemy) && !enemy.asleep && !enemy.afraid && distance <= this.cat.radius + enemy.radius
+      if (!shocked && !['goalie', 'striker'].includes(enemy.type) && !this.octopusSubmerged(enemy) && !enemy.asleep && !enemy.afraid && distance <= this.cat.radius + enemy.radius
         && (!enemy.touching || enemy.type === 'robo-koshi') && this.enemyDamageProgress(enemy) === null) this.takeDamage();
       enemy.touching = Math.hypot(this.cat.x - enemy.x, this.cat.y - enemy.y) <= this.cat.radius + enemy.radius;
       return true;
@@ -10702,6 +10758,7 @@ class Game {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     if (this.state === 'playing' && this.bossDefeated) {
       this.updateEnemyDeaths(seconds);
+      this.updateSoccerEffects(seconds);
       this.updateWeaponAttacks(seconds);
       this.updateGlassBreaks(seconds);
       this.updateWeaponDrops(seconds);
@@ -11293,7 +11350,7 @@ api.CAT_LADY_POINTER = CAT_LADY_POINTER;
 api.ROPE_DARTS = ROPE_DARTS;
 api.hazardEnabled = hazardEnabled;
 Object.assign(api, { catTrackPath, catTrackPoint, catTrackProjection, validateCatTracks, terrainContains, validateTerrainRegions });
-Object.assign(api, { YARN_TRAIL_LENGTH });
+Object.assign(api, { YARN_TRAIL_LENGTH, SOCCER_SHOCK_DURATION });
 api.OBSTRUCTION_SCORE_TRIGGERS = OBSTRUCTION_SCORE_TRIGGERS;
 api.isBossType = isBossType;
 api.isOctopusType = isOctopusType;

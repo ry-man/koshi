@@ -1441,17 +1441,56 @@ function drawBeanbagPanels(ctx, radius) {
   }
 }
 
+function drawSoccerLightning(ctx, x, y, radius, remaining = 1) {
+  if (remaining <= 0) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(radius, radius);
+  if (remaining < 1) {
+    const height = 2.12 * remaining;
+    ctx.beginPath(); ctx.rect(-1.06, 1.06 - height, 2.12, height); ctx.clip();
+  }
+  ctx.beginPath(); ctx.moveTo(.12, -.98); ctx.lineTo(-.58, .08);
+  ctx.lineTo(-.08, .08); ctx.lineTo(-.24, .98); ctx.lineTo(.64, -.23);
+  ctx.lineTo(.12, -.23); ctx.closePath();
+  ctx.strokeStyle = '#533c1d'; ctx.lineWidth = .16; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = '#ffe34d'; ctx.fill();
+  ctx.restore();
+}
+
+function drawChaosSunburst(ctx, radius) {
+  const colors = ['#ff4e65', '#ff9c43', '#ffdf4f', '#6ee46f', '#46dbea', '#5990ff', '#bd72ff'];
+  const rays = 2 * colors.length, step = Math.PI * 2 / rays;
+  for (let i = 0; i < rays; i++) {
+    const angle = i * step - Math.PI / 2;
+    const root = a => ctx.lineTo(Math.cos(a) * radius * .53, Math.sin(a) * radius * .53);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); root(angle - step / 2);
+    ctx.lineTo(Math.cos(angle) * radius * .92, Math.sin(angle) * radius * .92);
+    root(angle + step / 2); ctx.closePath();
+    ctx.fillStyle = colors[Math.floor(i / 2)]; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(0, 0, radius * .37, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff6db'; ctx.fill();
+  ctx.fillStyle = '#211835';
+  ctx.font = `bold ${Math.round(radius * .72)}px sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('!', 0, radius * .035);
+}
+
 function drawSoccerBall(ctx, ball) {
   const radius = ball.radius ?? 16;
-  const { paint, beanbag, color } = OBJECTS[ball.type] ?? ball;
+  const { paint, beanbag, color, spikeBall, electroBall, eightBall, chaosBall } = OBJECTS[ball.type] ?? ball;
   const yarnHits = ball.yarnHits;
   const hue = yarnHits === undefined ? 0
     : yarnHits > 10 ? 130 + (211 - 130) * (yarnHits - 10) / 5
     : 5 + (130 - 5) * Math.max(0, yarnHits - 5) / 5;
   if (yarnHits !== undefined) drawYarnTrail(ctx, ball, hue);
-  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(paint ? 0 : ball.angle ?? 0);
+  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(paint || chaosBall ? 0 : ball.angle ?? 0);
   const face = ctx.createRadialGradient(-radius * .35, -radius * .4, 1, 0, 0, radius);
   const colors = paint ? ['#ffffff', color, '#202936']
+    : chaosBall ? ['#7b68a8', '#372a57', '#201833']
+    : eightBall ? ['#777d88', '#181a20', '#080a0c']
+    : electroBall ? ['#f3f5f6', '#bbc2c8', '#697783']
     : yarnHits !== undefined ? [76, 49, 29].map(light => `hsl(${hue} 68% ${light}%)`)
     : ball.fuse === undefined ? ['#ffffff', '#f1f3f2', '#a0afb4']
       : ball.fuse > 15 ? ['#a7d6ff', '#287dcc', '#17446c']
@@ -1459,32 +1498,57 @@ function drawSoccerBall(ctx, ball) {
   face.addColorStop(0, colors[0]);
   if (paint) face.addColorStop(.28, color);
   face.addColorStop(.7, colors[1]); face.addColorStop(1, colors[2]);
+  if (spikeBall) {
+    ctx.fillStyle = '#a4b1ba'; ctx.strokeStyle = '#253039'; ctx.lineWidth = 1;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle - .15) * radius * .95, Math.sin(angle - .15) * radius * .95);
+      ctx.lineTo(Math.cos(angle) * radius * 1.18, Math.sin(angle) * radius * 1.18);
+      ctx.lineTo(Math.cos(angle + .15) * radius * .95, Math.sin(angle + .15) * radius * .95);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
   ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fillStyle = face; ctx.fill(); ctx.strokeStyle = '#253039'; ctx.lineWidth = 1.3; ctx.stroke(); ctx.clip();
   if (yarnHits !== undefined) {
     drawYarnWindings(ctx, radius, hue);
   } else if (beanbag) {
     drawBeanbagPanels(ctx, radius);
-  } else if (!paint) {
-    const pentagon = (x, y, size, angle) => {
+  } else if (chaosBall) {
+    drawChaosSunburst(ctx, radius);
+  } else if (!paint && !eightBall) {
+    const sides = electroBall ? 6 : 5;
+    const panel = (x, y, size, angle) => {
       ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = angle + i * Math.PI * 2 / 5;
+      for (let i = 0; i < sides; i++) {
+        const a = angle + i * Math.PI * 2 / sides;
         const px = x + Math.cos(a) * size, py = y + Math.sin(a) * size;
         if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
       }
       ctx.closePath(); ctx.fill();
     };
-    ctx.fillStyle = '#20272e'; pentagon(0, 0, radius * .4, -Math.PI / 2);
+    ctx.fillStyle = electroBall ? '#64717c' : '#20272e';
+    panel(0, 0, radius * .4, -Math.PI / 2);
     ctx.strokeStyle = '#68767c'; ctx.lineWidth = .8;
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+    for (let i = 0; i < sides; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / sides;
       const x = Math.cos(a), y = Math.sin(a);
       ctx.beginPath(); ctx.moveTo(x * radius * .4, y * radius * .4); ctx.lineTo(x * radius, y * radius); ctx.stroke();
-      pentagon(x * radius, y * radius, radius * .3, a + Math.PI);
+      panel(x * radius, y * radius, radius * .3, a + Math.PI);
     }
   }
   ctx.restore();
+  if (electroBall) drawSoccerLightning(ctx, ball.x, ball.y, radius * .66);
+  if (eightBall) {
+    ctx.save(); ctx.translate(ball.x, ball.y);
+    ctx.beginPath(); ctx.arc(0, 0, radius * .49, 0, Math.PI * 2);
+    ctx.fillStyle = '#faf9f2'; ctx.fill();
+    ctx.font = `bold ${Math.round(radius * .77)}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#101118'; ctx.fillText('8', 0, radius * .05);
+    ctx.restore();
+  }
   if (yarnHits > 0 || ball.fuse !== undefined) {
     const label = String(yarnHits ?? Math.max(0, Math.ceil(ball.fuse - 1e-9)));
     ctx.save(); ctx.translate(ball.x, ball.y);
@@ -1902,7 +1966,7 @@ function drawRoboStar(ctx, enemy = {}, damageColor = null, deathProgress = null)
   ctx.restore();
 }
 
-const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath, drawRoboStar };
+const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawSoccerLightning, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath, drawRoboStar };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else globalThis.KoshiBrickVisuals = api;
 })();

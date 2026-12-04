@@ -224,7 +224,9 @@ test('color variants share a tile, preserve their types and start a fresh placem
       'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
       'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue',
       'soccer-ball-paint-red', 'soccer-ball-paint-green', 'soccer-ball-paint-blue', 'soccer-ball-beanbag',
-      'soccer-ball-paint-jumbo-red', 'soccer-ball-paint-jumbo-green', 'soccer-ball-paint-jumbo-blue', 'soccer-ball-beanbag-jumbo']],
+      'soccer-ball-spike', 'soccer-ball-electro', 'soccer-ball-eight', 'soccer-ball-chaos',
+      'soccer-ball-paint-jumbo-red', 'soccer-ball-paint-jumbo-green', 'soccer-ball-paint-jumbo-blue', 'soccer-ball-beanbag-jumbo',
+      'soccer-ball-spike-jumbo', 'soccer-ball-electro-jumbo', 'soccer-ball-eight-jumbo', 'soccer-ball-chaos-jumbo']],
   ]) {
     const values = types.map(type => id === 'event-type' ? type : `${kind}:${type}`);
     const select = { value: values[1], disabled: false, parentElement: {},

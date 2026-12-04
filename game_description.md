@@ -640,7 +640,7 @@ Stationary balls do not move on their own, and goal openings remain unaffected.
 Friction reduces its
 speed by 100 game units/second each second until it comes to a complete stop. Kicks
 are capped at 650 units/second; rebounds from enemies preserve 80% of the
-normal relative speed. Ball contact does not damage enemies or Koshi. Swords,
+normal relative speed. Ordinary ball contact does not damage enemies or Koshi. Swords,
 Boost, sleep and fear do not affect them.
 
 Custom levels can also use jumbo balls (twice the radius and eight times the
@@ -666,6 +666,19 @@ They can repaint bricks repeatedly. Beanbag balls also come in normal and
 jumbo sizes, with multicolored stitched panels. They slow down four times as
 quickly as normal balls, bounce back into play off bricks, and barely rebound
 off other objects.
+
+Koshi can kick spike soccer balls normally, but contact hurts him. Electro
+soccer balls have metallic panels and a yellow bolt; when they bounce off an
+enemy, it freezes for 10 seconds and the bolt over its center drains from top
+to bottom until it is released. An 8-Ball scores normally in any goal,
+then sends a red beam that takes one heart from Koshi on arrival one second
+later. A goal that wins the level still counts as a win, even if the beam takes
+the last heart. Each of these variants comes in normal and jumbo sizes.
+
+Chaos Balls come in normal and jumbo sizes. A rainbow sunburst with an
+exclamation point marks each one. Once moving, a Chaos Ball can gain speed
+but never loses any, even in collisions. Its speed is capped at 650 game units
+per second.
 
 A **Goal** is an unclickable, immutable boundary brick, like Cinder, drawn as a
 top-down soccer goal with white netting and a silver frame. Its opening faces
