@@ -2863,7 +2863,8 @@ quarter second per ball. The ball shrinks and changes from blue through green
 to red, leaving a wavy, fading yarn trail up to 192 game units long. On the final hit
 it stops colliding immediately and shrinks to a point in a puff of smoke.
 
-Paintballs are glossy red, green, or blue spheres in normal and jumbo sizes.
+Paintballs have rotating pentagonal panels under a glossy red, green, or blue
+coating and come in normal and jumbo sizes.
 They repaint bricks on impact, using the same 1.05-second splash and colors as paintbrushes:
 red makes a brick fast, green makes it normal, and blue makes it slow. A hit
 on a matching brick does not splash. Goal and Cinder bricks cannot be painted.

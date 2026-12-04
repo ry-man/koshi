@@ -1558,9 +1558,11 @@ function drawSoccerBallFace(ctx, ball, drawContent) {
     : yarnHits > 10 ? 130 + (211 - 130) * (yarnHits - 10) / 5
     : 5 + (130 - 5) * Math.max(0, yarnHits - 5) / 5;
   if (yarnHits !== undefined) drawYarnTrail(ctx, ball, hue);
-  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(paint || chaosBall ? 0 : ball.angle ?? 0);
+  const coated = paint || replicant;
+  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(coated || chaosBall ? 0 : ball.angle ?? 0);
   const face = ctx.createRadialGradient(-radius * .35, -radius * .4, 1, 0, 0, radius);
   const colors = paint ? ['#ffffff', color, '#202936']
+    : replicant ? ['#ffffff', '#e1e6e9', '#a8b3ba']
     : chaosBall ? ['#7b68a8', '#372a57', '#201833']
     : eightBall ? ['#777d88', '#181a20', '#080a0c']
     : electroBall ? ['#f3f5f6', '#bbc2c8', '#697783']
@@ -1569,7 +1571,7 @@ function drawSoccerBallFace(ctx, ball, drawContent) {
       : ball.fuse > 15 ? ['#a7d6ff', '#287dcc', '#17446c']
         : ball.fuse > 5 ? ['#b2f3b4', '#399d4a', '#205d2a'] : ['#ffc0b8', '#cd4136', '#78271f'];
   face.addColorStop(0, colors[0]);
-  if (paint) face.addColorStop(.28, color);
+  if (coated) face.addColorStop(.28, color);
   face.addColorStop(.7, colors[1]); face.addColorStop(1, colors[2]);
   if (spikeBall) {
     ctx.fillStyle = '#a4b1ba'; ctx.strokeStyle = '#253039'; ctx.lineWidth = 1;
@@ -1589,14 +1591,21 @@ function drawSoccerBallFace(ctx, ball, drawContent) {
   } else if (beanbag) {
     drawBeanbagPanels(ctx, radius);
   } else if (chaosBall) {
-    drawChaosSunburst(ctx, radius);
-  } else if (replicant) {
-    ctx.scale(radius / 23, radius / 23);
-    ctx.translate(0, -1);
-    ctx.strokeStyle = '#20272e'; ctx.lineWidth = 3.2;
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.stroke(new Path2D(SYMBOLS['soccer-ball-replicant']));
-  } else if (!paint && !eightBall) {
+    ctx.save(); ctx.rotate(ball.angle ?? 0);
+    drawSoccerPanels(ctx, radius, 5, '#a278d378', '#b69bde9c');
+    ctx.restore();
+    drawChaosSunburst(ctx, radius * .62);
+  } else if (coated) {
+    ctx.rotate(ball.angle ?? 0);
+    drawSoccerPanels(ctx, radius, 5, replicant ? '#52667320' : '#20293642', replicant ? '#52667350' : '#20293691');
+    if (replicant) {
+      ctx.scale(radius / 23, radius / 23);
+      ctx.translate(0, -1);
+      ctx.strokeStyle = '#20272e'; ctx.lineWidth = 3.2;
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.stroke(new Path2D(SYMBOLS['soccer-ball-replicant']));
+    }
+  } else if (!eightBall) {
     drawSoccerPanels(ctx, radius, electroBall ? 6 : 5, electroBall ? '#64717c' : '#20272e', '#68767c');
   }
   ctx.restore();

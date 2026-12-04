@@ -659,7 +659,8 @@ once per quarter second per ball. The ball shrinks, shifts from blue through
 green to red, and leaves a fading yarn trail as it rolls. On the last hit it
 shrinks to a point in a puff of smoke without bouncing.
 
-Paintballs are glossy red, green, or blue and come in normal and jumbo sizes.
+Paintballs have a glossy red, green, or blue coating over rotating pentagonal
+panels, and come in normal and jumbo sizes.
 Like paintbrushes, they turn bricks fast, normal, or slow, respectively, and
 splash only when the color changes. Goal and Cinder bricks cannot be painted.
 They can repaint bricks repeatedly. Beanbag balls also come in normal and
@@ -675,10 +676,10 @@ then sends a red beam that takes one heart from Koshi on arrival one second
 later. A goal that wins the level still counts as a win, even if the beam takes
 the last heart. Each of these variants comes in normal and jumbo sizes.
 
-Chaos Balls come in normal and jumbo sizes. A rainbow sunburst with an
-exclamation point marks each one. Once moving, a Chaos Ball can gain speed
-but never loses any, even in collisions. Its speed is capped at 650 game units
-per second.
+Chaos Balls come in normal and jumbo sizes. A small rainbow sunburst with an
+exclamation point sits over rotating purple pentagonal panels. Once moving, a
+Chaos Ball can gain speed but never loses any, even in collisions. Its speed
+is capped at 650 game units per second.
 
 A **Goal** is an unclickable, immutable boundary brick, like Cinder, drawn as a
 top-down soccer goal with white netting and a silver frame. Its opening faces
@@ -725,7 +726,8 @@ pickup range; contained treasure chests require one key. Pause freezes the
 fragments, and restarting restores the authored cases. The guide and a standalone
 practice cover Item Cases; existing campaign levels are unchanged.
 
-**Replicant Balls** come in normal and jumbo sizes and have a copy icon.
+**Replicant Balls** come in normal and jumbo sizes, with a copy icon and subtle
+rotating pentagonal panels under a glossy white and light-grey coating.
 They behave like ordinary soccer balls until they collide with another ball,
 then copy its type, current size, and any remaining fuse, yarn hits, or contained
 pickup. Each ball keeps its own position and responds normally to the impact.
