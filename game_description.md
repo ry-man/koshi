@@ -652,6 +652,13 @@ At zero they damage Koshi and enemies within 117 game units plus the target's
 radius; jumbo explosions reach twice as far. Scoring removes a ball without
 detonation, and pausing freezes its fuse.
 
+Yarn balls are a separate custom-level variant. Red starts at normal size
+with 5 hits, blue starts at jumbo size with 15, and green is halfway between
+with 10. Only collisions with Koshi or another soccer ball spend hits, at most
+once per quarter second per ball. The ball shrinks, shifts from blue through
+green to red, and leaves a fading yarn trail as it rolls. On the last hit it
+shrinks to a point in a puff of smoke without bouncing.
+
 A **Goal** is an unclickable, immutable boundary brick, like Cinder, drawn as a
 top-down soccer goal with white netting and a silver frame. Its opening faces
 the board. Koshi and enemies still collide with it. It cannot have modifiers

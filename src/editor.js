@@ -266,7 +266,7 @@ function picture(value, control) {
   } else if (item?.kind === 'object' && OBJECTS[item.type]?.soccer) {
     const canvas = document.createElement('canvas'), object = OBJECTS[item.type];
     canvas.width = 64; canvas.height = 64; canvas.setAttribute('aria-hidden', 'true');
-    drawSoccerBall(canvas.getContext('2d'), { x: 32, y: 32, radius: object.radius === 32 ? 26 : 15, fuse: object.fuse });
+    drawSoccerBall(canvas.getContext('2d'), { ...object, x: 32, y: 32, radius: 15 + (object.radius - 16) * 11 / 16 });
     image.append(canvas);
   } else if (item?.kind === 'object' && OBJECTS[item.type]?.bumper) {
     const canvas = document.createElement('canvas');
@@ -502,7 +502,8 @@ function showCategory(category) {
 function syncPalettes() {
   const families = [
     ['Soccer Ball', 'soccer-ball', 'soccer-ball-blue', 'soccer-ball-green', 'soccer-ball-red',
-      'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red'],
+      'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
+      'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue'],
     ['Stopwatch', 'stopwatch', 'stopwatch-green', 'stopwatch-blue'],
     ['Cat Shield', 'cat-shield-red', 'cat-shield-green', 'cat-shield-blue'],
     ['Surf Board', 'surf-board-red', 'surf-board-green', 'surf-board-blue'],
@@ -1266,7 +1267,7 @@ function eventTimelineButton(event, index, onChoose, spawnKey = null) {
     : event.spawnPercent === undefined ? `${event.time}s`
       : `${event.spawnPercent}% crossed${previewGame.eventAppearanceTime(event) > Number($('#timeline').max) ? ' · not reached within preview' : ''}`;
   const location = document.createElement('span'); location.className = 'event-location';
-  location.textContent = `${event.random || event.previewRandom ? 'Random location' : `X ${(event.x * 100).toFixed(1)}% · Y ${(event.y * 100).toFixed(1)}%`}${event.randomCount ? ` · ${event.randomCount} independent placements` : ''}${event.group ? ` · ${event.group.count} in ${event.group.shape}${event.group.size === undefined ? '' : ` · ${event.group.size * 100}%`}${event.group.shape === 'line' ? ` · ${event.group.angle ?? 0} degrees` : ''}` : ''}${['food', 'item', 'weapon'].includes(event.kind) ? event.lifetime == null ? ' · until level ends' : ` · lasts ${event.lifetime}s` : event.kind === 'object' ? OBJECTS[event.type].obstruction ? ` · fixed, ${event.pattern ?? 'solid'}` : OBJECTS[event.type].soccer ? OBJECTS[event.type].fuse ? ' · kickable' : ' · persistent, kickable' : ' · persistent' : ''}${spawnKey ? ` · spawning brick ${spawnKey}` : ''}`;
+  location.textContent = `${event.random || event.previewRandom ? 'Random location' : `X ${(event.x * 100).toFixed(1)}% · Y ${(event.y * 100).toFixed(1)}%`}${event.randomCount ? ` · ${event.randomCount} independent placements` : ''}${event.group ? ` · ${event.group.count} in ${event.group.shape}${event.group.size === undefined ? '' : ` · ${event.group.size * 100}%`}${event.group.shape === 'line' ? ` · ${event.group.angle ?? 0} degrees` : ''}` : ''}${['food', 'item', 'weapon'].includes(event.kind) ? event.lifetime == null ? ' · until level ends' : ` · lasts ${event.lifetime}s` : event.kind === 'object' ? OBJECTS[event.type].obstruction ? ` · fixed, ${event.pattern ?? 'solid'}` : OBJECTS[event.type].soccer ? OBJECTS[event.type].fuse || OBJECTS[event.type].yarnHits ? ' · kickable' : ' · persistent, kickable' : ' · persistent' : ''}${spawnKey ? ` · spawning brick ${spawnKey}` : ''}`;
   const category = document.createElement('span'); category.className = 'event-category';
   category.textContent = event.kind;
   button.append(time, category);

@@ -2,8 +2,8 @@
 'use strict';
 
 const { Game, LEVELS, CHARACTERS, WEAPONS, ITEMS, CAT_SHIELDS, CAT_BLOCK_MESSAGES, OBJECTS, COOLDOWNS, SLIMES, SHIELDS, FOODS, CONVEYOR_SPEED, COW_EAT_DURATION, brickEnabled, validateCustomLevel, levelObjective, brickRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor } = globalThis.KoshiGame;
-const { isBossType, SHARPSHOOTER_BOW, CAT_LADY_POINTER } = globalThis.KoshiGame;
-const { drawRoboCatLady, drawRoboCatLadyDeath } = globalThis.KoshiBrickVisuals;
+const { isBossType, SHARPSHOOTER_BOW, CAT_LADY_POINTER, YARN_TRAIL_LENGTH } = globalThis.KoshiGame;
+const { drawRoboCatLady, drawRoboCatLadyDeath, drawYarnUnravel } = globalThis.KoshiBrickVisuals;
 const { decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, drawBoost, traceSawBlade, drawBarrier, drawCatCircle, drawSoccerBall, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawGoal, drawPaintbrush, drawPaintSplash, drawSurfBoard, drawIceSkate, drawWaterSplash, terrainPathData } = globalThis.KoshiBrickVisuals;
 const { GUIDE, LESSONS, Tutorial } = globalThis.KoshiLearning;
 const { SaveSlots, levelStats } = globalThis.KoshiSaves;
@@ -1896,7 +1896,7 @@ function guidePicture(picture, title, fillBrick = false) {
   ctx.scale(2, 2);
   const [kind, type, variant] = picture.split(':');
   if (kind === 'object' && type.startsWith('soccer-ball')) {
-    drawSoccerBall(ctx, { x: 80, y: 42, radius: OBJECTS[type].radius, fuse: OBJECTS[type].fuse });
+    drawSoccerBall(ctx, { ...OBJECTS[type], x: 80, y: 42 });
   } else if (kind === 'object' && type === 'item-case') {
     drawItemCase(ctx, { x: 80, y: 42, containsItem: 'key' },
       item => drawGameItem({ x: 0, y: 0, type: item, keysRequired: 1 }));
@@ -2922,7 +2922,10 @@ function render(now) {
     }
   }
   for (const enemy of visibleRobots) if (enemy.type === 'robo-cow') drawCowGrass(enemy);
-  for (const ball of game.soccerBalls ?? []) if (visible(ball)) drawSoccerBall(ctx, ball);
+  for (const ball of game.soccerBalls ?? []) {
+    if (visible(ball, ball.yarnTrail ? YARN_TRAIL_LENGTH + 4 : undefined)) drawSoccerBall(ctx, ball);
+  }
+  for (const effect of game.yarnUnravels ?? []) if (visible(effect)) drawYarnUnravel(ctx, effect);
   for (const item of game.itemCases) if (visible(item)) {
     drawItemCase(ctx, item, type => {
       if (WEAPONS[type]?.ropeDart) drawRopeDart(0, 0, WEAPONS[type].color, undefined, true);

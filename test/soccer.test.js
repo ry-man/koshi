@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, LEVELS, SOCCER_FRICTION, OBJECTS, validateCustomLevel, brickRegions, goalTiles, levelObjective } = require('../src/game.js');
-const { spawnSymbol, spawnColor, drawSoccerBall } = require('../src/brick-visuals.js');
+const { spawnSymbol, spawnColor, drawSoccerBall, drawYarnUnravel } = require('../src/brick-visuals.js');
 const { Tutorial, LESSONS } = require('../src/learning.js');
 
 const blank = () => ({ version: 1, id: 'Soccer test', duration: 60, goal: 1000, heartCost: null, brickSet: 1, events: [] });
@@ -446,7 +446,6 @@ test('soccer balls placed overlapping an object or another ball are pushed apart
 
 test('all soccer variants round-trip as placements and spawns and score in ordinary goals', () => {
   const types = Object.keys(OBJECTS).filter(type => OBJECTS[type].soccer);
-  assert.equal(types.length, 8);
   for (const type of types) {
     const event = { time: 0, kind: 'object', type, x: .5, y: .5 };
     const level = { ...blank(), events: [event],
@@ -467,6 +466,215 @@ test('all soccer variants round-trip as placements and spawns and score in ordin
     assert.equal(game.soccerBalls.length, 0, type);
     assert.equal(game.turretEffects.length, 0, 'scoring does not explode');
   }
+});
+
+test('Koshi kicks yarn balls through their full hit count, shrinking them until they disappear on contact', () => {
+  for (const [color, hits, radius] of [['red', 5, 16], ['green', 10, 24], ['blue', 15, 32]]) {
+    const game = arena();
+    const yarn = game.createSoccerBall({ x: 400, y: 300 }, `soccer-ball-yarn-${color}`);
+    game.soccerBalls = [yarn];
+    assert.equal(yarn.yarnHits, hits);
+    assert.equal(yarn.radius, radius);
+    assert.equal(yarn.fuse, undefined);
+    roll(game, 2);
+    assert.equal(yarn.yarnHits, hits, 'time alone does not use up hits');
+    assert.equal(yarn.yarnTrail, undefined);
+    for (let left = hits - 1; left >= 0; left--) {
+      const direction = left % 2 ? 1 : -1;
+      yarn.vx = 0;
+      const x = yarn.x;
+      game.cat.x = x - direction * 24; game.cat.y = yarn.y;
+      game.elapsed += .5;
+      game.updateSoccerBalls(.1, x - direction * 80, yarn.y, new Map());
+      assert.equal(yarn.yarnHits, left);
+      if (left) {
+        assert.ok(yarn.radius < radius && yarn.radius > 0);
+        assert.ok(Math.abs(yarn.radius - (radius - 1.6 * (hits - left))) < 1e-9);
+        assert.ok(yarn.vx * direction > 0);
+        assert.ok(yarn.yarnTrail.length >= 2, 'the trail follows the roll after contact');
+      } else {
+        assert.equal(yarn.x, x);
+        assert.equal(yarn.vx, 0);
+        assert.equal(game.soccerBalls.length, 0);
+        assert.equal(game.turretEffects.length, 0);
+        assert.equal(game.yarnUnravels.length, 1);
+        assert.equal(game.yarnUnravels[0].x, x);
+        game.pause();
+        game.update(.5);
+        assert.equal(game.yarnUnravels[0].age, 0);
+        game.resume();
+        game.update(.15);
+        assert.ok(game.yarnUnravels[0].age > 0);
+        game.update(.4);
+        assert.equal(game.yarnUnravels.length, 0);
+      }
+    }
+  }
+});
+
+test('brick rebounds and enemy contacts do not use up yarn hits', () => {
+  const game = arena(), right = edgeBrick(game, 'right');
+  const yarn = game.createSoccerBall({ x: right.x - 50, y: right.y + right.h / 2 }, 'soccer-ball-yarn-red');
+  yarn.vx = 300; game.soccerBalls = [yarn];
+  roll(game, .2);
+  assert.ok(yarn.vx < 0);
+  const enemy = game.createCustomSpawn({ kind: 'enemy', type: 'mouse', x: .5, y: .5 })[0];
+  enemy.x = yarn.x - 50; enemy.y = yarn.y; game.robots = [enemy];
+  roll(game, .2);
+  assert.ok(yarn.vx > 0, 'the enemy really bounced the ball');
+  assert.equal(yarn.yarnHits, 5);
+  assert.equal(yarn.radius, 16);
+  assert.equal(yarn.yarnTrail, undefined);
+});
+
+test('one continuous push from Koshi does not spend multiple yarn hits', () => {
+  const game = arena();
+  const yarn = game.createSoccerBall({ x: 400, y: 300 }, 'soccer-ball-yarn-blue');
+  game.soccerBalls = [yarn];
+  game.cat.x = yarn.x - game.cat.radius - yarn.radius; game.cat.y = yarn.y;
+  for (let i = 0; i < 2; i++) {
+    const startX = game.cat.x;
+    game.cat.x += 50;
+    game.elapsed += .05;
+    game.updateSoccerBalls(.05, startX, game.cat.y, new Map());
+    assert.equal(yarn.yarnHits, 14);
+  }
+});
+
+test('Koshi and soccer balls share a quarter-second yarn cooldown without stopping bounces', () => {
+  const game = arena();
+  const yarn = game.createSoccerBall({ x: 400, y: 300 }, 'soccer-ball-yarn-red');
+  game.soccerBalls = [yarn];
+  const startX = yarn.x - game.cat.radius - yarn.radius;
+  game.cat.x = startX + 5; game.cat.y = yarn.y;
+  game.elapsed = 1.02;
+  game.updateSoccerBalls(.02, startX, yarn.y, new Map());
+  assert.equal(yarn.yarnHits, 4);
+  game.cat.x = 150; game.cat.y = 150;
+  const hit = time => {
+    yarn.x = 400; yarn.vx = 0;
+    const shot = game.createSoccerBall({ x: yarn.x - yarn.radius - 16, y: yarn.y });
+    shot.vx = 400;
+    game.soccerBalls = [shot, yarn];
+    game.elapsed = time + .01;
+    game.updateSoccerBalls(.01, game.cat.x, game.cat.y, new Map());
+    assert.ok(yarn.vx > 250, 'the collision still transfers momentum');
+  };
+  for (const time of [1.05, 1.08, 1.24]) {
+    hit(time);
+    assert.equal(yarn.yarnHits, 4);
+  }
+  hit(1.25);
+  assert.equal(yarn.yarnHits, 3);
+  hit(1.3);
+  assert.equal(yarn.yarnHits, 3);
+});
+
+test('soccer collisions wear both yarn balls and do not rebound off an unraveling ball', () => {
+  for (const targetFirst of [true, false]) {
+    const game = arena();
+    const moving = game.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-yarn-blue');
+    const target = game.createSoccerBall({ x: 410, y: 300 }, 'soccer-ball-yarn-red');
+    game.soccerBalls = targetFirst ? [target, moving] : [moving, target];
+    moving.vx = 400;
+    roll(game, .06);
+    assert.equal(moving.yarnHits, 14);
+    assert.equal(target.yarnHits, 4);
+    assert.ok(target.vx > 250, 'blue yarn does not have jumbo mass');
+    target.yarnHits = 1; target.radius = 9.6;
+    moving.x = 350; target.x = 410; moving.vx = 400; target.vx = 0;
+    game.elapsed += .5;
+    roll(game, .2);
+    assert.equal(moving.yarnHits, 13);
+    assert.equal(target.yarnHits, 0);
+    assert.equal(target.vx, 0);
+    assert.deepEqual(game.soccerBalls, [moving]);
+    assert.ok(moving.x > target.x, 'the surviving ball rolls through');
+    assert.equal(game.turretEffects.length, 0);
+    assert.equal(game.yarnUnravels.length, 1);
+  }
+});
+
+test('a rolling yarn ball retains enough of its path for the full fading tail', () => {
+  const game = arena();
+  const yarn = game.createSoccerBall({ x: 200, y: 300 }, 'soccer-ball-yarn-red');
+  game.soccerBalls = [yarn];
+  game.cat.x = 170; game.cat.y = yarn.y;
+  game.elapsed = .08;
+  game.updateSoccerBalls(.08, 100, yarn.y, new Map());
+  assert.equal(yarn.yarnHits, 4);
+  game.cat.x = 150; game.cat.y = 150;
+  roll(game, .5);
+  assert.ok(yarn.x - yarn.yarnTrail[0].x >= 192);
+  const last = yarn.yarnTrail.at(-1);
+  assert.ok(yarn.x - last.x < 4);
+  assert.equal(last.radius, yarn.radius);
+  assert.ok(last.angle > yarn.yarnTrail[0].angle + Math.PI * 2);
+  assert.ok(Math.abs((yarn.angle - last.angle) * last.radius - (yarn.x - last.x)) < 1e-8);
+});
+
+test('yarn artwork shows remaining hits, interpolates colors, and draws a short fading tail', () => {
+  const render = yarnHits => {
+    const face = [], tail = [], labels = [];
+    const ctx = new Proxy({
+      createRadialGradient: () => ({ addColorStop: (_, color) => face.push(color) }),
+      createLinearGradient: (...points) => ({ addColorStop: (_, color) => tail.push({ points, color }) }),
+      fillText: label => labels.push(label),
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+    const radius = 8 + 1.6 * yarnHits;
+    drawSoccerBall(ctx, { x: 250, y: 0, radius, yarnHits, yarnTrail: [{ x: 0, y: 0, radius }, { x: 220, y: 0, radius }] });
+    return { hue: Number(/^hsl\(([\d.]+)/.exec(face[1])[1]), tail, labels };
+  };
+  const colors = [15, 12, 10, 7, 5, 1].map(hits => render(hits).hue);
+  assert.ok(colors.every((hue, i) => !i || (i === 5 ? hue === colors[i - 1] : hue < colors[i - 1])));
+  const { labels, tail } = render(10);
+  assert.deepEqual(labels, ['10']);
+  assert.deepEqual(tail[0].points, [250, 24, 110, 24]);
+  assert.deepEqual(tail.at(-1).points, [110, 24, 58, 24]);
+  assert.match(tail[0].color, /\/ 1\)$/);
+  assert.match(tail.at(-1).color, /\/ 0\)$/);
+});
+
+test('the yarn tail curves through rotating rim points and starts at the current rim', () => {
+  const segments = [];
+  const ctx = new Proxy({
+    createLinearGradient: (...points) => {
+      segments.push({ points });
+      return { addColorStop() {} };
+    },
+    createRadialGradient: () => ({ addColorStop() {} }),
+    quadraticCurveTo: (...curve) => {
+      if (segments.length && !segments.at(-1).curve) segments.at(-1).curve = curve;
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const radius = 16;
+  const yarnTrail = [0, 1, 2, 3].map(i => ({ x: i * 22, y: 50, angle: i * Math.PI / 2, radius }));
+  drawSoccerBall(ctx, { x: 88, y: 50, angle: Math.PI * 2, radius, yarnHits: 4, yarnTrail });
+  assert.deepEqual(segments[0].points.slice(0, 2), [88, 66]);
+  assert.ok(segments.some(({ curve }) => curve[1] < 46), 'the curve rises above the center path');
+  assert.ok(segments.some(({ curve }) => curve[1] > 54), 'the curve also dips below it');
+});
+
+test('the unravel effect shrinks the ball at impact and leaves dissipating smoke', () => {
+  const render = age => {
+    const scales = [], smoke = [];
+    const ctx = new Proxy({
+      globalAlpha: 1,
+      createRadialGradient: () => ({ addColorStop() {} }),
+      scale: x => { if (!scales.length) scales.push(x); },
+      arc: () => { if (ctx.globalAlpha < 1) smoke.push(ctx.globalAlpha); },
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+    drawYarnUnravel(ctx, { x: 100, y: 100, radius: 9.6, age, duration: .45 });
+    return { scales, smoke };
+  };
+  assert.deepEqual(render(0), { scales: [1], smoke: [] });
+  const shrinking = render(.12);
+  assert.ok(shrinking.scales[0] > 0 && shrinking.scales[0] < .5);
+  assert.ok(shrinking.smoke.length > 0);
+  const puff = render(.25), fading = render(.42);
+  assert.deepEqual(puff.scales, []);
+  assert.ok(fading.smoke[0] > 0 && fading.smoke[0] < puff.smoke[0]);
+  assert.deepEqual(render(.45), { scales: [], smoke: [] });
 });
 
 test('explosive soccer fuses start at spawn, freeze on pause, change color and explode on time', () => {

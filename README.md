@@ -2831,11 +2831,18 @@ the ball disappears and damages Koshi and enemies within 117 game units plus
 the target's radius. Jumbo explosions have twice that radius. Scoring removes
 an explosive ball without detonating it. Fuses freeze while paused.
 
-In the editor, the Soccer Ball picker offers all eight variants in two rows,
-and the same variants are available from spawning bricks. Their object types
+Yarn balls are neither explosive nor jumbo. Red, green, and blue yarn balls
+start at radii of 16, 24, and 32 with 5, 10, and 15 hits, respectively. Only
+collisions with Koshi or another soccer ball use up hits, at most once every
+quarter second per ball. The ball shrinks and changes from blue through green
+to red, leaving a wavy, fading yarn trail up to 192 game units long. On the final hit
+it stops colliding immediately and shrinks to a point in a puff of smoke.
+
+The editor's Soccer Ball picker and spawning bricks offer all variants. Their object types
 are `soccer-ball`, `soccer-ball-blue`, `soccer-ball-green`, `soccer-ball-red`,
-`soccer-ball-jumbo`, `soccer-ball-jumbo-blue`, `soccer-ball-jumbo-green`, and
-`soccer-ball-jumbo-red`.
+`soccer-ball-jumbo`, `soccer-ball-jumbo-blue`, `soccer-ball-jumbo-green`,
+`soccer-ball-jumbo-red`, `soccer-ball-yarn-red`, `soccer-ball-yarn-green`, and
+`soccer-ball-yarn-blue`.
 
 A Goal (`kind: "goal"`) replaces a boundary brick with top-down white netting
 and a silver metal frame, open toward the board. It remains solid to Koshi and

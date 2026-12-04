@@ -168,6 +168,9 @@ const OBJECTS = {
   'soccer-ball-jumbo-blue': { name: 'Blue Explosive Jumbo Soccer Ball', icon: '⚽', color: '#287dcc', soccer: true, radius: 32, fuse: 30 },
   'soccer-ball-jumbo-green': { name: 'Green Explosive Jumbo Soccer Ball', icon: '⚽', color: '#399d4a', soccer: true, radius: 32, fuse: 15 },
   'soccer-ball-jumbo-red': { name: 'Red Explosive Jumbo Soccer Ball', icon: '⚽', color: '#cd4136', soccer: true, radius: 32, fuse: 5 },
+  'soccer-ball-yarn-red': { name: 'Red Yarn Ball', icon: '🧶', color: '#cd4136', soccer: true, radius: 16, yarnHits: 5 },
+  'soccer-ball-yarn-green': { name: 'Green Yarn Ball', icon: '🧶', color: '#399d4a', soccer: true, radius: 24, yarnHits: 10 },
+  'soccer-ball-yarn-blue': { name: 'Blue Yarn Ball', icon: '🧶', color: '#287dcc', soccer: true, radius: 32, yarnHits: 15 },
   'item-case': { name: 'Item Case', icon: '\u25a1', color: '#bce8f4', itemCase: true, radius: 26 },
   'bumper-red': { name: 'Red Bumper', icon: '🔴', color: '#d94a4a', bumper: true, speedMultiplier: 1.25 },
   'bumper-green': { name: 'Green Bumper', icon: '🟢', color: '#399d4a', bumper: true, speedMultiplier: 1 },
@@ -190,6 +193,39 @@ function needsBrickSpawnClearance(type) {
     || Boolean(ITEMS[type]?.paintUses);
 }
 const SOCCER_FRICTION = 100;
+const YARN_TRAIL_LENGTH = 192;
+const YARN_TRAIL_SPACING = 4;
+const YARN_HIT_COOLDOWN = .25;
+function wearYarnBall(ball, time, effects) {
+  if (ball.yarnHits === undefined || time + 1e-9 < ball.yarnReadyAt) return false;
+  ball.yarnReadyAt = time + YARN_HIT_COOLDOWN;
+  if (--ball.yarnHits === 0) {
+    const { x, y, radius, angle } = ball;
+    effects.push({ x, y, radius, angle, age: 0, duration: .45 });
+    return true;
+  }
+  ball.radius = 8 + ball.yarnHits * 1.6;
+  ball.yarnTrail ??= [yarnTrailSample(ball)];
+  return false;
+}
+
+function yarnTrailSample({ x, y, radius, angle }) {
+  return { x, y, radius, angle };
+}
+
+function recordYarnTrail(ball) {
+  const points = ball.yarnTrail;
+  if (!points) return;
+  const last = points.at(-1);
+  if (Math.hypot(ball.x - last.x, ball.y - last.y) < YARN_TRAIL_SPACING) return;
+  points.push(yarnTrailSample(ball));
+  if (points.length > YARN_TRAIL_LENGTH / YARN_TRAIL_SPACING + 1) points.shift();
+}
+
+function soccerMass(ball) {
+  return ball.yarnHits === undefined && ball.radius === 32 ? 8 : 1;
+}
+
 // Minimum distance between randomly placed pickups (food, weapons, items and hearts).
 const SPAWN_SPACING = 80;
 function nearestGap(point, others) {
@@ -3893,6 +3929,7 @@ class Game {
     this.obstructions = [];
     this.obstructionDestructions = [];
     this.goalEffects = [];
+    this.yarnUnravels = [];
     this.activationsRemaining = this.level.activationLimit ?? null;
     this.boomHelmet = null;
     this.hearts = 3;
@@ -5826,7 +5863,8 @@ class Game {
   createSoccerBall(point, type = 'soccer-ball') {
     const object = OBJECTS[type];
     return { ...point, type, radius: object.radius, vx: 0, vy: 0, angle: 0,
-      ...(object.fuse ? { fuse: object.fuse, bornAt: this.elapsed } : {}) };
+      ...(object.fuse ? { fuse: object.fuse, bornAt: this.elapsed } : {}),
+      ...(object.yarnHits ? { yarnHits: object.yarnHits, yarnReadyAt: -Infinity } : {}) };
   }
 
   createItemCase(point, event) {
@@ -6194,12 +6232,12 @@ class Game {
           ...segment, radius: segment.radius + (index ? 5 : 0), oldX: before[index].x, oldY: before[index].y,
         }));
       })];
-    const scored = new Set(), detonations = [], teamScorings = [];
+    const removed = new Set(), detonations = [], teamScorings = [];
     const solids = ball => [
       ...this.obstructions.map(target => ({ kind: 'obstruction', target })),
       ...this.bumpers.map(target => ({ kind: 'bumper', target })),
       ...this.bubbles.map(target => ({ kind: 'bubble', target })),
-      ...this.soccerBalls.filter(other => other !== ball && !scored.has(other)).map(target => ({ kind: 'ball', target })),
+      ...this.soccerBalls.filter(other => other !== ball && !removed.has(other)).map(target => ({ kind: 'ball', target })),
     ];
     const surface = (ball, { kind, target }) => {
       if (kind === 'obstruction') {
@@ -6210,7 +6248,9 @@ class Game {
       return { gap: distance - ball.radius - target.radius,
         normal: distance > 1e-9 ? { x: (ball.x - target.x) / distance, y: (ball.y - target.y) / distance } : { x: 1, y: 0 } };
     };
+    const tickTime = this.tickStart?.time ?? this.elapsed - dt;
     this.soccerBalls = this.soccerBalls.filter(ball => {
+      if (removed.has(ball)) return false;
       contain(ball);
       // Growing fences move a ball clear before its next swept movement.
       this.clearBarrierOverlap(ball, fences);
@@ -6256,12 +6296,17 @@ class Game {
         for (const actor of actors) {
           const avx = (actor.x - actor.oldX) / dt, avy = (actor.y - actor.oldY) / dt;
           const ax = actor.oldX + avx * elapsed, ay = actor.oldY + avy * elapsed;
+          // Shrinkage alone must not turn a sustained push into a new kick.
+          if (actor.kick && ball.yarnCatContact && Math.hypot(ball.x - ax, ball.y - ay) > ball.radius + actor.radius + 3) {
+            ball.yarnCatContact = false;
+          }
           const time = circleContact(ball.x - ax, ball.y - ay, dx - avx * remaining,
             dy - avy * remaining, ball.radius + actor.radius);
           if (time < contact) { contact = time; actorHit = { actor, ax, ay, avx, avy }; obstacle = null; objectHit = null; goal = false; }
         }
         ball.x += dx * contact; ball.y += dy * contact;
         ball.angle += travel * contact / ball.radius;
+        if (travel * contact > 0) recordYarnTrail(ball);
         const spent = remaining * contact;
         const nextSpeed = Math.max(0, speed - SOCCER_FRICTION * spent);
         if (speed) { ball.vx *= nextSpeed / speed; ball.vy *= nextSpeed / speed; }
@@ -6271,10 +6316,11 @@ class Game {
           const team = this.bricks[obstacle.id].goalTeam;
           if (team) teamScorings.push({ team, time: activeTime - remaining });
           this.goalEffects.push({ x: ball.x, y: ball.y, age: 0, duration: .65 });
-          scored.add(ball);
+          removed.add(ball);
           return false;
         }
         if (!obstacle && !actorHit && !objectHit) break;
+        const hitTime = tickTime + activeTime - remaining;
         let normal;
         if (objectHit) {
           const { kind, target } = objectHit;
@@ -6282,7 +6328,13 @@ class Game {
           if (kind === 'ball') {
             const incoming = (ball.vx - target.vx) * normal.x + (ball.vy - target.vy) * normal.y;
             if (incoming < 0) {
-              const mass = ball.radius === 32 ? 8 : 1, targetMass = target.radius === 32 ? 8 : 1;
+              if (wearYarnBall(target, hitTime, this.yarnUnravels)) removed.add(target);
+              if (wearYarnBall(ball, hitTime, this.yarnUnravels)) {
+                removed.add(ball);
+                return false;
+              }
+              if (removed.has(target)) continue;
+              const mass = soccerMass(ball), targetMass = soccerMass(target);
               const impulse = -(1 + .9) * incoming / (1 / mass + 1 / targetMass);
               ball.vx += impulse / mass * normal.x; ball.vy += impulse / mass * normal.y;
               target.vx -= impulse / targetMass * normal.x; target.vy -= impulse / targetMass * normal.y;
@@ -6309,6 +6361,13 @@ class Game {
               : { x: 1, y: 0 };
           const incoming = (ball.vx - avx) * normal.x + (ball.vy - avy) * normal.y;
           if (incoming < 0) {
+            if (actor.kick && ball.yarnHits !== undefined && !ball.yarnCatContact) {
+              if (wearYarnBall(ball, hitTime, this.yarnUnravels)) {
+                removed.add(ball);
+                return false;
+              }
+              ball.yarnCatContact = true;
+            }
             if (actor.type === 'striker' && !actor.asleep && !actor.afraid) {
               actor.source.strikerState = 'hit-pause';
               actor.source.strikerTimer = 1.2;
@@ -6347,13 +6406,14 @@ class Game {
       if (ball.fuse !== undefined) {
         ball.fuse -= activeTime;
         if (ball.fuse <= 1e-9) {
-          scored.add(ball);
+          removed.add(ball);
           detonations.push(ball);
           return false;
         }
       }
       return true;
     });
+    if (removed.size) this.soccerBalls = this.soccerBalls.filter(ball => !removed.has(ball));
     for (const { team } of teamScorings.sort((a, b) => a.time - b.time)) {
       if (team === 'koshi') this.teamEnemyGoals++;
       else {
@@ -6380,11 +6440,13 @@ class Game {
     }
   }
 
-  updateGoalEffects(seconds) {
-    this.goalEffects = this.goalEffects.filter(effect => {
-      effect.age += seconds;
-      return effect.age < effect.duration - 1e-9;
-    });
+  updateSoccerEffects(seconds) {
+    for (const field of ['goalEffects', 'yarnUnravels']) {
+      this[field] = this[field].filter(effect => {
+        effect.age += seconds;
+        return effect.age < effect.duration - 1e-9;
+      });
+    }
   }
 
   spawnEnemies(event) {
@@ -10472,7 +10534,7 @@ class Game {
     }
     if (this.state === 'won' || this.state === 'lost') {
       this.updateEnemyDeaths(seconds);
-      this.updateGoalEffects(seconds);
+      this.updateSoccerEffects(seconds);
       this.updateWeaponAttacks(seconds);
       this.updateGlassBreaks(seconds);
       this.updateWeaponDrops(seconds);
@@ -10505,7 +10567,7 @@ class Game {
     this.tickStart = { time: this.elapsed, x: this.cat.x, y: this.cat.y };
     if (this.checkOffscreenDeath()) { this.tickStart = null; return; }
     this.updateEnemyDeaths(dt);
-    this.updateGoalEffects(dt);
+    this.updateSoccerEffects(dt);
     this.updateWeaponAttacks(dt);
     this.updateGlassBreaks(dt);
     this.updateWeaponDrops(dt);
@@ -11046,6 +11108,7 @@ api.CAT_LADY_POINTER = CAT_LADY_POINTER;
 api.ROPE_DARTS = ROPE_DARTS;
 api.hazardEnabled = hazardEnabled;
 Object.assign(api, { catTrackPath, catTrackPoint, catTrackProjection, validateCatTracks, terrainContains, validateTerrainRegions });
+Object.assign(api, { YARN_TRAIL_LENGTH });
 api.isBossType = isBossType;
 api.isOctopusType = isOctopusType;
 if (typeof module !== 'undefined' && module.exports) {

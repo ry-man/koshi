@@ -221,7 +221,8 @@ test('color variants share a tile, preserve their types and start a fresh placem
   for (const id of ['event-type', 'brick-spawn-item']) for (const [kind, types] of [
     ['item', ['stopwatch', 'stopwatch-green', 'stopwatch-blue']],
     ['object', ['soccer-ball', 'soccer-ball-blue', 'soccer-ball-green', 'soccer-ball-red',
-      'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red']],
+      'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
+      'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue']],
   ]) {
     const values = types.map(type => id === 'event-type' ? type : `${kind}:${type}`);
     const select = { value: values[1], disabled: false, parentElement: {},
@@ -244,9 +245,9 @@ test('color variants share a tile, preserve their types and start a fresh placem
     assert.deepEqual(menu.children[1].children.map(button => button.dataset.value), values);
     summary.listeners.click[0]({ preventDefault() { throw new Error('Unexpected block'); } });
     assert.equal(placements, id === 'event-type' ? 1 : 0);
-    entry.buttons[2].action();
-    assert.equal(select.dispatched, values[2], 'the actual colored type is dispatched');
-    entry.buttons[2].listeners.click[0]();
+    entry.buttons.at(-1).action();
+    assert.equal(select.dispatched, values.at(-1), 'the actual colored type is dispatched');
+    entry.buttons.at(-1).listeners.click[0]();
     assert.equal(menu.open, false);
     locked = true; menu.open = true; context.syncPalettes();
     assert.equal(menu.open, false);

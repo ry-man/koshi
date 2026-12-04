@@ -2,6 +2,7 @@
 'use strict';
 const engine = typeof module !== 'undefined' && module.exports ? require('./game.js') : globalThis.KoshiGame;
 const { PORTALS, FOODS, ITEMS, OBJECTS, WEAPONS, CHARACTERS, HAZARDS, hazardEnabled, obstructionGeometry, obstructionSpikes, obstructionVertices, brickShape, brickPerimeter, brickRegions, brickEnabled, goalTiles } = engine;
+const { YARN_TRAIL_LENGTH } = engine;
 const goalKoshiImage = typeof Image === 'undefined' ? null : new Image();
 if (goalKoshiImage) goalKoshiImage.src = './icons/koshi.svg';
 const HAZARD_FLAME = 'M-24 18 Q-12 12 -20 -2 L-10 -18 Q-13 -2 -4 -8 L3 -17 Q12 -4 9 2 Q18 -10 24 -20 Q16 3 24 18 Z';
@@ -1332,36 +1333,113 @@ function drawGoal(ctx, members, glowColor = null, team = null) {
   ctx.restore();
 }
 
+function yarnTailAnchor({ x, y, radius, angle = 0 }, wrap = 1) {
+  return { x: x - Math.sin(angle) * radius * wrap, y: y + Math.cos(angle) * radius * wrap };
+}
+
+function drawYarnTrail(ctx, ball, hue) {
+  const points = ball.yarnTrail;
+  if (!points?.length) return;
+  const length = YARN_TRAIL_LENGTH;
+  const anchors = points.map(point => {
+    // Let the loose strand settle into gentler waves away from the rolling rim.
+    const turn = Math.abs((ball.angle ?? 0) - (point.angle ?? 0));
+    return yarnTailAnchor(point, .38 + .62 * Math.max(0, 1 - turn / 1.5));
+  });
+  let from = yarnTailAnchor(ball), drawn = 0;
+  ctx.save();
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'butt';
+  for (let i = anchors.length - 1; i >= 0 && drawn < length; i--) {
+    const point = anchors[i], next = anchors[i - 1];
+    if (point.x === from.x && point.y === from.y) continue;
+    const end = next ? { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 } : point;
+    const dx = end.x - from.x, dy = end.y - from.y;
+    const distance = Math.hypot(dx, dy);
+    if (!distance) continue;
+    // Keep the bow perpendicular to the segment so fading advances evenly along it.
+    const nx = -dy / distance, ny = dx / distance;
+    const bend = (point.x - from.x) * nx + (point.y - from.y) * ny;
+    const portion = Math.min(1, (length - drawn) / distance);
+    const cx = from.x + (dx / 2 + nx * bend) * portion;
+    const cy = from.y + (dy / 2 + ny * bend) * portion;
+    const x = from.x + dx * portion + 2 * nx * bend * portion * (1 - portion);
+    const y = from.y + dy * portion + 2 * ny * bend * portion * (1 - portion);
+    const fade = ctx.createLinearGradient(from.x, from.y, x, y);
+    fade.addColorStop(0, `hsl(${hue} 74% 44% / ${1 - drawn / length})`);
+    drawn = Math.min(length, drawn + distance * portion);
+    fade.addColorStop(1, `hsl(${hue} 74% 44% / ${1 - drawn / length})`);
+    ctx.strokeStyle = fade;
+    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo(cx, cy, x, y); ctx.stroke();
+    from = end;
+  }
+  ctx.restore();
+}
+
+function drawYarnWindings(ctx, radius, hue) {
+  ctx.save(); ctx.scale(radius, radius);
+  const strand = y => {
+    ctx.beginPath(); ctx.moveTo(-1.25, y + .24);
+    ctx.quadraticCurveTo(-.12, y - .57, 1.24, y + .35);
+  };
+  ctx.lineWidth = .032; ctx.strokeStyle = `hsl(${hue} 56% 30%)`;
+  for (let i = -10; i <= 10; i++) { strand(i * .15); ctx.stroke(); }
+  for (const [angle, offset, light] of [[-1.08, -.4, 51], [.28, .68, 46], [1.01, -.08, 58]]) {
+    ctx.save(); ctx.rotate(angle); ctx.translate(0, offset);
+    strand(0);
+    ctx.strokeStyle = `hsl(${hue} 62% 25%)`; ctx.lineWidth = .76; ctx.stroke();
+    ctx.strokeStyle = `hsl(${hue} 65% ${light}%)`; ctx.lineWidth = .69; ctx.stroke();
+    for (let i = -2; i <= 2; i++) {
+      strand(i * .115);
+      ctx.strokeStyle = `hsl(${hue} 65% ${light + 12}%)`; ctx.lineWidth = .028; ctx.stroke();
+      strand(i * .115 + .043);
+      ctx.strokeStyle = `hsl(${hue} 64% ${light - 17}%)`; ctx.lineWidth = .023; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawSoccerBall(ctx, ball) {
   const radius = ball.radius ?? 16;
+  const yarnHits = ball.yarnHits;
+  const hue = yarnHits === undefined ? 0
+    : yarnHits > 10 ? 130 + (211 - 130) * (yarnHits - 10) / 5
+    : 5 + (130 - 5) * Math.max(0, yarnHits - 5) / 5;
+  if (yarnHits !== undefined) drawYarnTrail(ctx, ball, hue);
   ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.angle ?? 0);
   const face = ctx.createRadialGradient(-radius * .35, -radius * .4, 1, 0, 0, radius);
-  const colors = ball.fuse === undefined ? ['#ffffff', '#f1f3f2', '#a0afb4']
-    : ball.fuse > 15 ? ['#a7d6ff', '#287dcc', '#17446c']
-      : ball.fuse > 5 ? ['#b2f3b4', '#399d4a', '#205d2a'] : ['#ffc0b8', '#cd4136', '#78271f'];
+  const colors = yarnHits !== undefined ? [76, 49, 29].map(light => `hsl(${hue} 68% ${light}%)`)
+    : ball.fuse === undefined ? ['#ffffff', '#f1f3f2', '#a0afb4']
+      : ball.fuse > 15 ? ['#a7d6ff', '#287dcc', '#17446c']
+        : ball.fuse > 5 ? ['#b2f3b4', '#399d4a', '#205d2a'] : ['#ffc0b8', '#cd4136', '#78271f'];
   face.addColorStop(0, colors[0]); face.addColorStop(.7, colors[1]); face.addColorStop(1, colors[2]);
   ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fillStyle = face; ctx.fill(); ctx.strokeStyle = '#253039'; ctx.lineWidth = 1.3; ctx.stroke(); ctx.clip();
-  const pentagon = (x, y, size, angle) => {
-    ctx.beginPath();
+  if (yarnHits !== undefined) {
+    drawYarnWindings(ctx, radius, hue);
+  } else {
+    const pentagon = (x, y, size, angle) => {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = angle + i * Math.PI * 2 / 5;
+        const px = x + Math.cos(a) * size, py = y + Math.sin(a) * size;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+    };
+    ctx.fillStyle = '#20272e'; pentagon(0, 0, radius * .4, -Math.PI / 2);
+    ctx.strokeStyle = '#68767c'; ctx.lineWidth = .8;
     for (let i = 0; i < 5; i++) {
-      const a = angle + i * Math.PI * 2 / 5;
-      const px = x + Math.cos(a) * size, py = y + Math.sin(a) * size;
-      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      const x = Math.cos(a), y = Math.sin(a);
+      ctx.beginPath(); ctx.moveTo(x * radius * .4, y * radius * .4); ctx.lineTo(x * radius, y * radius); ctx.stroke();
+      pentagon(x * radius, y * radius, radius * .3, a + Math.PI);
     }
-    ctx.closePath(); ctx.fill();
-  };
-  ctx.fillStyle = '#20272e'; pentagon(0, 0, radius * .4, -Math.PI / 2);
-  ctx.strokeStyle = '#68767c'; ctx.lineWidth = .8;
-  for (let i = 0; i < 5; i++) {
-    const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
-    const x = Math.cos(a), y = Math.sin(a);
-    ctx.beginPath(); ctx.moveTo(x * radius * .4, y * radius * .4); ctx.lineTo(x * radius, y * radius); ctx.stroke();
-    pentagon(x * radius, y * radius, radius * .3, a + Math.PI);
   }
   ctx.restore();
-  if (ball.fuse !== undefined) {
-    const label = String(Math.max(0, Math.ceil(ball.fuse - 1e-9)));
+  if (yarnHits > 0 || ball.fuse !== undefined) {
+    const label = String(yarnHits ?? Math.max(0, Math.ceil(ball.fuse - 1e-9)));
     ctx.save(); ctx.translate(ball.x, ball.y);
     ctx.font = `bold ${Math.round(radius * .9)}px sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1370,6 +1448,32 @@ function drawSoccerBall(ctx, ball) {
     ctx.fillStyle = '#000000'; ctx.fillText(label, 0, 0);
     ctx.restore();
   }
+}
+
+function drawYarnUnravel(ctx, effect) {
+  const progress = effect.age / effect.duration;
+  const size = 1 - progress / .4;
+  if (size > 0) {
+    ctx.save(); ctx.translate(effect.x, effect.y); ctx.scale(size, size);
+    drawSoccerBall(ctx, { ...effect, x: 0, y: 0, yarnHits: 0 });
+    ctx.restore();
+  }
+  if (progress <= .15 || progress >= 1) return;
+  const puff = (progress - .15) / .85;
+  ctx.save(); ctx.translate(effect.x, effect.y);
+  ctx.globalAlpha *= .8 * Math.sin(Math.PI * puff);
+  ctx.fillStyle = '#cbd3d9';
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    const drift = puff * (10 + 3 * (i % 2));
+    const x = Math.cos(angle) * drift, y = (Math.sin(angle) * drift - puff * 10) * .8;
+    const radius = 3 + puff * (6 + i % 2);
+    ctx.moveTo(x + radius, y);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawObstruction(ctx, obstruction) {
@@ -1667,7 +1771,7 @@ function drawBumper(ctx, bumper, time = 0) {
   ctx.restore();
 }
 
-const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath };
+const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else globalThis.KoshiBrickVisuals = api;
 })();
