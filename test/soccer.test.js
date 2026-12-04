@@ -36,6 +36,143 @@ function scoreAt(game, edge, team) {
   roll(game, .4);
 }
 
+test('Container Balls spawn with their contents and use ordinary jumbo kick physics when unarmed', () => {
+  const type = 'soccer-ball-container';
+  const game = arena({}, { ...blank(), events: [{ time: 0, kind: 'object', type, containsItem: 'battery', x: .5, y: .5 }] });
+  game.update(.01);
+  const [container] = game.soccerBalls;
+  assert.equal(container.containsItem, 'battery');
+  assert.equal(container.radius, 32);
+  const ordinary = game.createSoccerBall(container, 'soccer-ball-jumbo');
+  const kick = ball => {
+    game.soccerBalls = [ball];
+    game.cat.x = ball.x - 40;
+    game.cat.y = ball.y;
+    game.updateSoccerBalls(.2, ball.x - 90, ball.y, new Map());
+    return [ball.x, ball.vx];
+  };
+  assert.deepEqual(kick(container), kick(ordinary));
+  assert.ok(container.vx > 0);
+  assert.equal(game.items.length, 0);
+  const brick = game.bricks[0];
+  brick.spawner = { kind: 'object', type, containsItem: 'silver', x: .2, y: .2 };
+  game.spawnFromBrick(brick);
+  assert.equal(game.soccerBalls.at(-1).containsItem, 'silver');
+  assert.equal(game.itemCases.length, 0);
+});
+
+test('armed contact shatters a moving Container Ball once and releases the normal pickup at impact', () => {
+  for (const [weapon, content] of [['wood', 'treasure-chest'], ['rope-dart-silver', 'gold']]) {
+    const game = arena();
+    game.weapon = { type: weapon, uses: 1, expires: Infinity };
+    const container = game.createSoccerBall({ x: 250, y: 150 }, 'soccer-ball-container', content);
+    container.vx = -300;
+    game.soccerBalls.push(container);
+    game.updateSoccerBalls(.5, game.cat.x, game.cat.y, new Map());
+    game.updateSoccerBalls(.5, game.cat.x, game.cat.y, new Map());
+    assert.equal(game.soccerBalls.length, 0);
+    assert.equal(game.weapon.uses, 1);
+    assert.equal(game.glassBreaks.length, 1);
+    const [item] = content === 'gold' ? game.weapons : game.items;
+    assert.equal(item.type, content);
+    assert.ok(Math.abs(item.x - (game.cat.x + game.cat.radius + container.radius)) < 1e-8);
+    assert.equal(item.y, game.cat.y);
+    if (content === 'treasure-chest') assert.equal(item.keysRequired, 1);
+  }
+});
+
+test('colliding Replicant Balls swap sizes simultaneously and remain Replicant Balls', () => {
+  for (const reverseOrder of [false, true]) {
+    const game = arena();
+    const small = game.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-replicant');
+    const large = game.createSoccerBall({ x: 420, y: 300 }, 'soccer-ball-replicant-jumbo');
+    small.vx = 350;
+    game.soccerBalls = reverseOrder ? [large, small] : [small, large];
+    roll(game, .3);
+    assert.deepEqual([small.type, small.radius], ['soccer-ball-replicant-jumbo', 32]);
+    assert.deepEqual([large.type, large.radius], ['soccer-ball-replicant', 16]);
+    assert.ok(small.x < large.x);
+    assert.ok(small.vx < 0 && large.vx > 0, 'copying does not swap the collision velocities');
+  }
+});
+
+test('Replicant collision crossfades the two textures at a shared eased radius', t => {
+  const game = arena();
+  const replica = game.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-replicant');
+  const jumbo = game.createSoccerBall({ x: 420, y: 300 }, 'soccer-ball-jumbo');
+  replica.vx = 350;
+  game.soccerBalls = [replica, jumbo];
+  game.update(.1);
+  assert.equal(replica.radius, 32, 'collision radius changes immediately');
+  const { startedAt } = replica.replicantTransition;
+  const originalPath = globalThis.Path2D;
+  globalThis.Path2D = class {};
+  t.after(() => {
+    if (originalPath === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = originalPath;
+  });
+  const faces = [], stack = [];
+  const ctx = new Proxy({
+    globalAlpha: 1,
+    save() { stack.push(this.globalAlpha); },
+    restore() { this.globalAlpha = stack.pop(); },
+    arc(_x, _y, radius) { faces.push([radius, this.globalAlpha]); },
+    createRadialGradient: () => ({ addColorStop() {} }),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  for (const [age, expected] of [[0, [[16, 1]]], [.175, [[24, .5], [24, .5]]], [.4, [[32, 1]]]]) {
+    faces.length = 0;
+    drawSoccerBall(ctx, replica, undefined, startedAt + age);
+    assert.deepEqual(faces.map(pair => pair.map(value => +value.toFixed(5))), expected);
+    assert.equal(ctx.globalAlpha, 1);
+  }
+});
+
+test('a Replicant Ball copies an explosive ball’s remaining fuse whether it hits or is hit', () => {
+  for (const replicantMoves of [false, true]) {
+    const game = arena();
+    const copy = game.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-replicant-jumbo');
+    const bomb = game.createSoccerBall({ x: 420, y: 300 }, 'soccer-ball-red');
+    bomb.fuse = .8;
+    if (replicantMoves) copy.vx = 350;
+    else bomb.vx = -350;
+    game.soccerBalls = [copy, bomb];
+    roll(game, .3);
+    assert.equal(copy.type, bomb.type);
+    assert.equal(copy.radius, bomb.radius);
+    assert.ok(Math.abs(copy.fuse - .5) < 1e-8);
+    assert.ok(Math.abs(copy.fuse - bomb.fuse) < 1e-8);
+    roll(game, .49);
+    assert.equal(game.turretEffects.length, 0);
+    roll(game, .02);
+    assert.equal(game.turretEffects.length, 2);
+  }
+});
+
+test('Replicant Balls copy the contents of Container Balls and the pre-impact state of worn yarn', () => {
+  const game = arena();
+  const copy = game.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-replicant');
+  const glass = game.createSoccerBall({ x: 420, y: 300 }, 'soccer-ball-container', 'key');
+  copy.vx = 350;
+  game.soccerBalls = [copy, glass];
+  roll(game, .25);
+  assert.deepEqual([copy.type, copy.radius, copy.containsItem], [glass.type, glass.radius, 'key']);
+  game.weapon = { type: 'wood', uses: 1, expires: Infinity };
+  game.cat.x = copy.x - 25; game.cat.y = copy.y;
+  roll(game, .01);
+  assert.equal(game.items[0].type, 'key');
+  assert.deepEqual(game.soccerBalls, [glass]);
+
+  const wool = arena();
+  const replica = wool.createSoccerBall({ x: 420, y: 300 }, 'soccer-ball-replicant');
+  const yarn = wool.createSoccerBall({ x: 350, y: 300 }, 'soccer-ball-yarn-red');
+  Object.assign(yarn, { radius: 9.6, yarnHits: 1, vx: 350 });
+  wool.soccerBalls = [yarn, replica];
+  roll(wool, .25);
+  assert.deepEqual(wool.soccerBalls, [replica]);
+  assert.deepEqual([replica.type, replica.radius, replica.yarnHits], [yarn.type, 9.6, 1]);
+  assert.equal(wool.yarnUnravels.length, 1);
+});
+
 test('team goals award the opposing team, preserve total goals, and reset', () => {
   for (const options of [{}, { portrait: true, scale: .3 }]) {
     const game = arena(options);
@@ -462,9 +599,10 @@ test('soccer balls placed overlapping an object or another ball are pushed apart
 test('all soccer variants round-trip as placements and spawns and score in ordinary goals', () => {
   const types = Object.keys(OBJECTS).filter(type => OBJECTS[type].soccer);
   for (const type of types) {
-    const event = { time: 0, kind: 'object', type, x: .5, y: .5 };
+    const spawn = { kind: 'object', type, ...(OBJECTS[type].holdsItem ? { containsItem: 'battery' } : {}) };
+    const event = { ...spawn, time: 0, x: .5, y: .5 };
     const level = { ...blank(), events: [event],
-      brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal', spawner: { kind: 'object', type } }] };
+      brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal', spawner: spawn }] };
     assert.deepEqual(validateCustomLevel(level), level);
     const game = arena({}, level);
     assert.equal(game.soccerBalls[0].type, type);
@@ -474,12 +612,14 @@ test('all soccer variants round-trip as placements and spawns and score in ordin
     assert.equal(game.soccerBalls[1].type, type);
     game.soccerBalls = [];
     const target = edgeBrick(game, 'top'); target.kind = 'goal';
-    const shot = game.createSoccerBall({ x: target.x + target.w / 2, y: target.y + target.h + 100 }, type);
+    const shot = game.createSoccerBall({ x: target.x + target.w / 2, y: target.y + target.h + 100 }, type, spawn.containsItem);
     shot.vy = -400; game.soccerBalls.push(shot);
     roll(game, .4);
     assert.equal(game.goals, 1, type);
     assert.equal(game.soccerBalls.length, 0, type);
     assert.equal(game.turretEffects.length, 0, 'scoring does not explode');
+    assert.equal(game.glassBreaks.length, 0, 'scoring does not shatter glass');
+    assert.equal(game.items.length, 0, 'scoring does not release a contained pickup');
   }
 });
 

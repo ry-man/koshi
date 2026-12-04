@@ -2,7 +2,7 @@
 'use strict';
 const engine = typeof module !== 'undefined' && module.exports ? require('./game.js') : globalThis.KoshiGame;
 const { PORTALS, FOODS, ITEMS, OBJECTS, WEAPONS, CHARACTERS, HAZARDS, hazardEnabled, obstructionGeometry, obstructionSpikes, obstructionVertices, brickShape, brickPerimeter, brickRegions, brickEnabled, goalTiles } = engine;
-const { YARN_TRAIL_LENGTH, OBSTRUCTION_SCORE_TRIGGERS } = engine;
+const { YARN_TRAIL_LENGTH, OBSTRUCTION_SCORE_TRIGGERS, replicantTransitionProgress } = engine;
 const goalKoshiImage = typeof Image === 'undefined' ? null : new Image();
 if (goalKoshiImage) goalKoshiImage.src = './icons/koshi.svg';
 const HAZARD_FLAME = 'M-24 18 Q-12 12 -20 -2 L-10 -18 Q-13 -2 -4 -8 L3 -17 Q12 -4 9 2 Q18 -10 24 -20 Q16 3 24 18 Z';
@@ -43,6 +43,8 @@ const ROBO_STAR_PATH_METHODS = { M: 'moveTo', Q: 'quadraticCurveTo', C: 'bezierC
 const SYMBOLS = {
   'robo-star': `${ROBO_STAR_OUTLINE.map(segment => segment.join(' ')).join(' ')} Z M0 -26 L-1 -33 M3 -36 A4 4 0 1 1 -5 -36 A4 4 0 1 1 3 -36 M-7 -9 A4 6 0 1 1 -7 3 A4 6 0 1 1 -7 -9 M7 -8 A4 6 0 1 1 7 4 A4 6 0 1 1 7 -8 M-5 7 Q0 16 6 7 Z`,
   'item-case': 'M-25 -25 H25 V25 H-25 Z M-19 -13 L-10 -22 M-19 -3 L0 -22 M-7 0 L0 -7 L7 0 L0 7 Z',
+  'soccer-ball-container': 'M24 0 A24 24 0 1 1 -24 0 A24 24 0 1 1 24 0 M0 -9 L9 -3 L6 8 H-6 L-9 -3 Z M0 -9 V-24 M9 -3 L23 -7 M6 8 L14 19 M-6 8 L-14 19 M-9 -3 L-23 -7',
+  'soccer-ball-replicant': 'M-11 -8 V9 A6 6 0 0 0 -5 15 H6 M-1 -13 H7 A4 4 0 0 1 11 -9 V5 A4 4 0 0 1 7 9 H-1 A4 4 0 0 1 -5 5 V-9 A4 4 0 0 1 -1 -13 Z',
   'obstruction-circle': 'M20 0 A20 20 0 1 1 -20 0 A20 20 0 1 1 20 0 Z',
   'obstruction-diamond': 'M0 -23 L23 0 L0 23 L-23 0 Z',
   'obstruction-rectangle': 'M-22 -5.5 H22 V5.5 H-22 Z',
@@ -122,7 +124,8 @@ const SYMBOLS = {
 
 function spawnSymbol(spawn) {
   return SYMBOLS[spawn.kind === 'weapon' ? WEAPONS[spawn.type].ropeDart ? 'rope-dart' : WEAPONS[spawn.type].axe ? 'axe' : WEAPONS[spawn.type].hammer ? 'hammer' : 'sword' : spawn.kind === 'heart' ? 'heart'
-    : spawn.kind === 'object' && OBJECTS[spawn.type]?.soccer ? 'soccer-ball'
+    : spawn.kind === 'object' && OBJECTS[spawn.type]?.replicant ? 'soccer-ball-replicant'
+    : spawn.kind === 'object' && OBJECTS[spawn.type]?.soccer && !OBJECTS[spawn.type].holdsItem ? 'soccer-ball'
     : spawn.kind === 'item' && BOOM_TIME_TYPES.has(spawn.type) ? 'boom-time'
       : spawn.kind === 'item' && ITEMS[spawn.type]?.seconds ? 'stopwatch'
         : spawn.kind === 'item' && ITEMS[spawn.type]?.brush ? `paint-${ITEMS[spawn.type].brush}`
@@ -1477,9 +1480,79 @@ function drawChaosSunburst(ctx, radius) {
   ctx.fillText('!', 0, radius * .035);
 }
 
-function drawSoccerBall(ctx, ball) {
+function drawSoccerBall(ctx, ball, drawContent, time = Infinity) {
+  const transition = ball.replicantTransition;
+  const progress = transition ? replicantTransitionProgress(transition, time) : 1;
+  if (progress === 1) {
+    drawSoccerBallFace(ctx, ball, drawContent);
+    return;
+  }
+  const radius = transition.fromRadius + (ball.radius - transition.fromRadius) * progress;
+  const { x, y, angle } = ball;
+  if (OBJECTS[ball.type].replicant) {
+    drawSoccerBallFace(ctx, { ...ball, radius }, drawContent);
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha *= 1 - progress;
+  drawSoccerBallFace(ctx, { x, y, angle, radius, type: transition.fromType });
+  ctx.restore();
+  if (progress === 0) return;
+  ctx.save();
+  ctx.globalAlpha *= progress;
+  drawSoccerBallFace(ctx, { ...ball, radius }, drawContent);
+  ctx.restore();
+}
+
+function drawSoccerPanels(ctx, radius, sides, fill, seam, edge) {
+  const panel = (x, y, size, angle) => {
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = angle + i * Math.PI * 2 / sides;
+      const px = x + Math.cos(a) * size, py = y + Math.sin(a) * size;
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    if (edge) {
+      ctx.strokeStyle = edge;
+      ctx.stroke();
+    }
+  };
+  ctx.fillStyle = fill; ctx.lineWidth = .8;
+  panel(0, 0, radius * .4, -Math.PI / 2);
+  for (let i = 0; i < sides; i++) {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / sides;
+    const x = Math.cos(a), y = Math.sin(a);
+    ctx.strokeStyle = seam;
+    ctx.beginPath(); ctx.moveTo(x * radius * .4, y * radius * .4); ctx.lineTo(x * radius, y * radius); ctx.stroke();
+    panel(x * radius, y * radius, radius * .3, a + Math.PI);
+  }
+}
+
+function drawSoccerBallFace(ctx, ball, drawContent) {
   const radius = ball.radius ?? 16;
-  const { paint, beanbag, color, spikeBall, electroBall, eightBall, chaosBall } = OBJECTS[ball.type] ?? ball;
+  const { paint, beanbag, color, spikeBall, electroBall, eightBall, chaosBall, holdsItem, replicant } = OBJECTS[ball.type] ?? ball;
+  if (holdsItem) {
+    ctx.save(); ctx.translate(ball.x, ball.y);
+    const glass = ctx.createRadialGradient(-radius * .3, -radius * .4, 0, 0, 0, radius);
+    glass.addColorStop(0, '#f5fdff50');
+    glass.addColorStop(.7, '#cbe7ee24');
+    glass.addColorStop(1, '#7296a750');
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = glass; ctx.fill();
+    ctx.save(); ctx.clip(); ctx.rotate(ball.angle ?? 0);
+    drawSoccerPanels(ctx, radius, 5, '#56798850', '#4264718c', '#eefbffd0');
+    ctx.restore();
+    drawContainedItem(ctx, ball.containsItem ?? 'key', drawContent);
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = '#527484a6'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, radius - 2, 0, Math.PI * 2);
+    ctx.strokeStyle = '#e9fcff'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, radius * .78, Math.PI * 1.08, Math.PI * 1.39);
+    ctx.strokeStyle = '#ffffffbb'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.restore();
+    return;
+  }
   const yarnHits = ball.yarnHits;
   const hue = yarnHits === undefined ? 0
     : yarnHits > 10 ? 130 + (211 - 130) * (yarnHits - 10) / 5
@@ -1517,26 +1590,14 @@ function drawSoccerBall(ctx, ball) {
     drawBeanbagPanels(ctx, radius);
   } else if (chaosBall) {
     drawChaosSunburst(ctx, radius);
+  } else if (replicant) {
+    ctx.scale(radius / 23, radius / 23);
+    ctx.translate(0, -1);
+    ctx.strokeStyle = '#20272e'; ctx.lineWidth = 3.2;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.stroke(new Path2D(SYMBOLS['soccer-ball-replicant']));
   } else if (!paint && !eightBall) {
-    const sides = electroBall ? 6 : 5;
-    const panel = (x, y, size, angle) => {
-      ctx.beginPath();
-      for (let i = 0; i < sides; i++) {
-        const a = angle + i * Math.PI * 2 / sides;
-        const px = x + Math.cos(a) * size, py = y + Math.sin(a) * size;
-        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-      }
-      ctx.closePath(); ctx.fill();
-    };
-    ctx.fillStyle = electroBall ? '#64717c' : '#20272e';
-    panel(0, 0, radius * .4, -Math.PI / 2);
-    ctx.strokeStyle = '#68767c'; ctx.lineWidth = .8;
-    for (let i = 0; i < sides; i++) {
-      const a = -Math.PI / 2 + i * Math.PI * 2 / sides;
-      const x = Math.cos(a), y = Math.sin(a);
-      ctx.beginPath(); ctx.moveTo(x * radius * .4, y * radius * .4); ctx.lineTo(x * radius, y * radius); ctx.stroke();
-      panel(x * radius, y * radius, radius * .3, a + Math.PI);
-    }
+    drawSoccerPanels(ctx, radius, electroBall ? 6 : 5, electroBall ? '#64717c' : '#20272e', '#68767c');
   }
   ctx.restore();
   if (electroBall) drawSoccerLightning(ctx, ball.x, ball.y, radius * .66);
@@ -1833,20 +1894,23 @@ function drawFlameHazard(ctx, parts, time = 0) {
   ctx.restore();
 }
 
-function drawItemCase(ctx, item, drawContent) {
-  const radius = item.radius ?? OBJECTS['item-case'].radius;
-  ctx.save(); ctx.translate(item.x, item.y);
-  ctx.fillStyle = '#a8dcec22';
-  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+function drawContainedItem(ctx, type, drawContent) {
   ctx.save(); ctx.scale(.65, .65);
-  if (drawContent) drawContent(item.containsItem);
+  if (drawContent) drawContent(type);
   else {
-    const type = item.containsItem;
     const spawn = { kind: Object.hasOwn(WEAPONS, type) ? 'weapon' : 'item', type };
     ctx.strokeStyle = spawnColor(spawn); ctx.lineWidth = 3; ctx.lineJoin = 'round';
     ctx.stroke(new Path2D(spawnSymbol(spawn)));
   }
   ctx.restore();
+}
+
+function drawItemCase(ctx, item, drawContent) {
+  const radius = item.radius ?? OBJECTS['item-case'].radius;
+  ctx.save(); ctx.translate(item.x, item.y);
+  ctx.fillStyle = '#a8dcec22';
+  ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+  drawContainedItem(ctx, item.containsItem, drawContent);
   ctx.fillStyle = '#bce8f41c'; ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.strokeStyle = '#8bc5d6'; ctx.lineWidth = 3;
   ctx.strokeRect(-radius, -radius, radius * 2, radius * 2);

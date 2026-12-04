@@ -28,21 +28,22 @@ function addCase(game, type = 'key', offset = 60) {
   return item;
 }
 
-test('Item Cases validate and preserve every contained item and weapon in placements and spawners', () => {
-  for (const containsItem of Object.keys({ ...ITEMS, ...WEAPONS })) {
-    const custom = level([placement(containsItem)], {
-      catBlock: { description: 'Find the Cat Block.', messages: CAT_BLOCK_MESSAGES },
-      brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal',
-        spawner: { kind: 'object', type: 'item-case', containsItem } }],
-    });
-    assert.deepEqual(validateCustomLevel(custom), custom);
-  }
-  for (const containsItem of [undefined, '', 'not-an-item', null, 3, {}, 'toString']) {
-    assert.throws(() => validateCustomLevel(level([placement(containsItem === undefined ? 'key' : containsItem,
-      containsItem === undefined ? { containsItem: undefined } : {})])), /valid item or weapon/);
+test('Item Cases and Container Balls preserve the same contents in placements and spawners', () => {
+  for (const type of ['item-case', 'soccer-ball-container']) {
+    for (const containsItem of Object.keys({ ...ITEMS, ...WEAPONS })) {
+      const custom = level([placement(containsItem, { type })], {
+        catBlock: { description: 'Find the Cat Block.', messages: CAT_BLOCK_MESSAGES },
+        brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal',
+          spawner: { kind: 'object', type, containsItem } }],
+      });
+      assert.deepEqual(validateCustomLevel(custom), custom);
+    }
+    for (const containsItem of [undefined, '', 'not-an-item', null, 3, {}, 'toString']) {
+      assert.throws(() => validateCustomLevel(level([placement('key', { type, containsItem })])), /valid item or weapon/);
+    }
+    assert.equal(JSON.stringify(LEVELS).includes(`"${type}"`), false);
   }
   assert.throws(() => validateCustomLevel(level([{ ...placement(), type: 'soccer-ball' }])), /only supported for Item Cases/);
-  assert.equal(JSON.stringify(LEVELS).includes('"item-case"'), false);
 });
 
 test('scheduled, grouped, random, fixed and random brick spawns all create Item Cases rather than soccer balls', () => {
@@ -243,7 +244,7 @@ test('shared artwork draws square glass around the selected content and twelve f
   assert.equal(spawnColor(placement()), OBJECTS['item-case'].color);
 });
 
-test('editor offers case contents, reads them and applies mixed-selection changes without changing unrelated objects', () => {
+test('editor reads and edits contents in a mixed selection of cases, Container Balls and ordinary balls', () => {
   const source = readFileSync(path.join(__dirname, '..', 'src', 'editor.js'), 'utf8');
   const html = readFileSync(path.join(__dirname, '..', 'editor.html'), 'utf8');
   for (const id of ['event-contains-item', 'brick-spawn-contains-item']) assert.ok(html.includes(`id="${id}"`));
@@ -254,7 +255,7 @@ test('editor offers case contents, reads them and applies mixed-selection change
   };
   const context = vm.createContext({ $, OBJECTS, MIXED: '', selectedEvents: new Set([0, 1, 2]),
     selectedBricks: new Set(), placing: false,
-    touched: new Set(['#event-contains-item']), level: level([placement('key'), placement('battery'),
+    touched: new Set(['#event-contains-item']), level: level([placement('key'), placement('battery', { type: 'soccer-ball-container' }),
       { ...placement(), type: 'soccer-ball', containsItem: undefined }]),
     validateDraft: validateCustomLevel, markChanged() {}, setSelection() {}, message() {}, plural() {} });
   vm.runInContext(source.slice(source.indexOf('function applyToSelected('), source.indexOf('function applyEventChanges(')), context);
@@ -265,10 +266,10 @@ test('editor offers case contents, reads them and applies mixed-selection change
   assert.equal(context.level.events[2].containsItem, undefined);
   vm.runInContext(source.slice(source.indexOf('function readEvent('), source.indexOf('function updateEventPlacement(')), context);
   for (const [selector, value] of Object.entries({
-    '#event-time': '2', '#event-kind': 'object', '#event-type': 'item-case', '#event-x': '40', '#event-y': '60',
+    '#event-time': '2', '#event-kind': 'object', '#event-type': 'soccer-ball-container', '#event-x': '40', '#event-y': '60',
     '#event-formation': 'single', '#event-location': 'fixed',
   })) $(selector).value = value;
-  assert.deepEqual(JSON.parse(JSON.stringify(context.readEvent())), placement('silver', { time: 2, x: .4, y: .6 }));
+  assert.deepEqual(JSON.parse(JSON.stringify(context.readEvent())), placement('silver', { type: 'soccer-ball-container', time: 2, x: .4, y: .6 }));
 });
 
 test('the new standalone practice demonstrates a real strike and key pickup in landscape and portrait', () => {

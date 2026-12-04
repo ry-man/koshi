@@ -173,13 +173,14 @@ const OBJECTS = {
   'soccer-ball-green': { name: 'Green Explosive Soccer Ball', icon: '⚽', color: '#399d4a', soccer: true, radius: 16, fuse: 15 },
   'soccer-ball-red': { name: 'Red Explosive Soccer Ball', icon: '⚽', color: '#cd4136', soccer: true, radius: 16, fuse: 5 },
   'soccer-ball-jumbo': { name: 'Jumbo Soccer Ball', icon: '⚽', color: '#f1f3f2', soccer: true, radius: 32 },
+  'soccer-ball-container': { name: 'Container Ball', icon: '⚽', color: '#bce8f4', soccer: true, holdsItem: true, radius: 32 },
   'soccer-ball-jumbo-blue': { name: 'Blue Explosive Jumbo Soccer Ball', icon: '⚽', color: '#287dcc', soccer: true, radius: 32, fuse: 30 },
   'soccer-ball-jumbo-green': { name: 'Green Explosive Jumbo Soccer Ball', icon: '⚽', color: '#399d4a', soccer: true, radius: 32, fuse: 15 },
   'soccer-ball-jumbo-red': { name: 'Red Explosive Jumbo Soccer Ball', icon: '⚽', color: '#cd4136', soccer: true, radius: 32, fuse: 5 },
   'soccer-ball-yarn-red': { name: 'Red Yarn Ball', icon: '🧶', color: '#cd4136', soccer: true, radius: 16, yarnHits: 5 },
   'soccer-ball-yarn-green': { name: 'Green Yarn Ball', icon: '🧶', color: '#399d4a', soccer: true, radius: 24, yarnHits: 10 },
   'soccer-ball-yarn-blue': { name: 'Blue Yarn Ball', icon: '🧶', color: '#287dcc', soccer: true, radius: 32, yarnHits: 15 },
-  'item-case': { name: 'Item Case', icon: '\u25a1', color: '#bce8f4', itemCase: true, radius: 26 },
+  'item-case': { name: 'Item Case', icon: '\u25a1', color: '#bce8f4', itemCase: true, holdsItem: true, radius: 26 },
   'bumper-red': { name: 'Red Bumper', icon: '🔴', color: '#d94a4a', bumper: true, speedMultiplier: 1.25 },
   'bumper-green': { name: 'Green Bumper', icon: '🟢', color: '#399d4a', bumper: true, speedMultiplier: 1 },
   'bumper-blue': { name: 'Blue Bumper', icon: '🔵', color: '#287dcc', bumper: true, speedMultiplier: .75 },
@@ -213,6 +214,8 @@ for (const [size, label, radius] of [['', '', 16], ['-jumbo', 'Jumbo ', 32]]) {
     soccer: true, radius, color: '#24262a', eightBall: true };
   OBJECTS[`soccer-ball-chaos${size}`] = { name: `${label}Chaos Ball`, icon: '⚽',
     soccer: true, radius, color: '#8a52d3', chaosBall: true };
+  OBJECTS[`soccer-ball-replicant${size}`] = { name: `${label}Replicant Ball`, icon: '⚽',
+    soccer: true, radius, color: '#f1f3f2', replicant: true };
 }
 function needsBrickSpawnClearance(type) {
   return type === 'ditto-stamp' || type === 'saw-blade' || type === 'chisel' || type === 'scrambler'
@@ -247,6 +250,12 @@ function limitSoccerSpeed(ball, minimum, nx, ny) {
 const YARN_TRAIL_LENGTH = 192;
 const YARN_TRAIL_SPACING = 4;
 const YARN_HIT_COOLDOWN = .25;
+const REPLICANT_TRANSITION_SECONDS = .35;
+function replicantTransitionProgress(transition, time) {
+  const t = Math.max(0, Math.min(1, (time - transition.startedAt) / REPLICANT_TRANSITION_SECONDS));
+  return t * t * (3 - 2 * t);
+}
+
 function wearYarnBall(ball, time, effects) {
   if (ball.yarnHits === undefined || time + 1e-9 < ball.yarnReadyAt) return false;
   ball.yarnReadyAt = time + YARN_HIT_COOLDOWN;
@@ -2480,13 +2489,13 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
     }
   };
   const containedItem = (item, result, name) => {
-    if (item.kind === 'object' && item.type === 'item-case') {
+    if (item.kind === 'object' && OBJECTS[item.type]?.holdsItem) {
       if (typeof item.containsItem !== 'string'
         || (!Object.hasOwn(ITEMS, item.containsItem) && !Object.hasOwn(WEAPONS, item.containsItem))) {
-        fail(`${name} must select a valid item or weapon inside its Item Case.`);
+        fail(`${name} must select a valid item or weapon inside its ${OBJECTS[item.type].name}.`);
       }
       result.containsItem = item.containsItem;
-    } else if (item.containsItem !== undefined) fail(`${name}: containsItem is only supported for Item Cases.`);
+    } else if (item.containsItem !== undefined) fail(`${name}: containsItem is only supported for Item Cases and Container Balls.`);
   };
   const obstructionAppearance = (item, result, name) => {
     const obstruction = item.kind === 'object' && OBJECTS[item.type]?.obstruction;
@@ -2879,7 +2888,7 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
   const spawners = bricks.filter(brick => brick.absorbedBy == null && brick.spawner).map(brick => brick.spawner);
   const sources = [...result.events, ...spawners];
   const sourceType = source => source.kind === 'enemy' && carriedItemType(source) === 'cat-block' ? 'carrier'
-    : source.kind === 'object' && source.type === 'item-case'
+    : source.kind === 'object' && OBJECTS[source.type]?.holdsItem
       ? source.containsItem === 'cat-block' ? 'spawn' : source.containsItem === 'treasure-chest' ? 'chest' : null
     : source.kind === 'item' && source.type === 'cat-block' ? 'spawn'
       : source.kind === 'item' && source.type === 'treasure-chest' ? 'chest' : null;
@@ -2906,10 +2915,10 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
     const chests = catSources.filter(source => sourceType(source) === 'chest');
     if (chests.length) {
         const isKey = source => source.kind === 'item' && source.type === 'key'
-          || source.kind === 'object' && source.type === 'item-case' && source.containsItem === 'key'
+          || source.kind === 'object' && OBJECTS[source.type]?.holdsItem && source.containsItem === 'key'
           || source.kind === 'enemy' && carriedItemTypes(source).includes('key');
       const isBattery = source => source.kind === 'item' && source.type === 'battery'
-        || source.kind === 'object' && source.type === 'item-case' && source.containsItem === 'battery';
+        || source.kind === 'object' && OBJECTS[source.type]?.holdsItem && source.containsItem === 'battery';
       const keySpawners = spawners.filter(isKey).length;
       const count = entries => entries.reduce((sum, source) => sum + (source.group?.count ?? source.randomCount ?? 1), 0);
       const batteries = count(sources.filter(isBattery));
@@ -4719,7 +4728,7 @@ class Game {
         const obstruction = this.createObstruction(point, this.campaignEventAppearance(spawn));
         this.pendingSpawns.set({}, { kind: 'obstruction', time: this.elapsed + 2, duration: 2, items: [obstruction] });
       }
-      else this.soccerBalls.push(this.createSoccerBall(point, spawn.type));
+      else this.soccerBalls.push(this.createSoccerBall(point, spawn.type, spawn.containsItem));
     }
     this.clearBlockedPickups();
   }
@@ -5896,7 +5905,7 @@ class Game {
           ? this.createBubble(point, event.type) : OBJECTS[event.type].catCircle
             ? this.createCatCircle(point, event.type) : OBJECTS[event.type].itemCase
               ? this.createItemCase(point, event) : OBJECTS[event.type].obstruction
-                ? this.createObstruction(point, event) : this.createSoccerBall(point, event.type);
+                ? this.createObstruction(point, event) : this.createSoccerBall(point, event.type, event.containsItem);
       if (event.track) {
         Object.assign(object, { track: event.track, trackBorn: event.time,
           trackDistance: catTrackProjection(this.catTracksById.get(event.track).path, point).distance });
@@ -5954,9 +5963,10 @@ class Game {
     return item ? [item] : [];
   }
 
-  createSoccerBall(point, type = 'soccer-ball') {
+  createSoccerBall(point, type = 'soccer-ball', containsItem) {
     const object = OBJECTS[type];
     return { ...point, type, radius: object.radius, vx: 0, vy: 0, angle: 0,
+      ...(object.holdsItem ? { containsItem } : {}),
       ...(object.fuse ? { fuse: object.fuse, bornAt: this.elapsed } : {}),
       ...(object.yarnHits ? { yarnHits: object.yarnHits, yarnReadyAt: -Infinity } : {}) };
   }
@@ -5967,10 +5977,13 @@ class Game {
 
   breakItemCase(itemCase) {
     this.itemCases = this.itemCases.filter(item => item !== itemCase);
-    this.glassBreaks.push({ x: itemCase.x, y: itemCase.y, age: 0, duration: .8 });
-    const type = itemCase.containsItem;
+    this.shatterItemContainer(itemCase);
+  }
+
+  shatterItemContainer({ x, y, containsItem: type }) {
+    this.glassBreaks.push({ x, y, age: 0, duration: .8 });
     if (this.catBlockCollected && this.isCatBlockSource({ type })) return;
-    const item = this.createCollectible(this.elapsed, type, undefined, { x: itemCase.x, y: itemCase.y });
+    const item = this.createCollectible(this.elapsed, type, undefined, { x, y });
     if (type === 'treasure-chest') item.keysRequired = 1;
     (Object.hasOwn(WEAPONS, type) ? this.weapons : this.items).push(item);
   }
@@ -6372,13 +6385,40 @@ class Game {
         normal: distance > 1e-9 ? { x: (ball.x - target.x) / distance, y: (ball.y - target.y) / distance } : { x: 1, y: 0 } };
     };
     const tickTime = this.tickStart?.time ?? this.elapsed - dt;
+    const fuseEnds = new Map(), copiedAt = new Map();
+    const fuseEnd = ball => fuseEnds.get(ball) ?? ball.fuse
+      + (this.tickStart ? Math.max(tickTime, ball.bornAt) : tickTime);
+    const snapshot = ball => ({ ...ball, fuseEnd: ball.fuse === undefined ? undefined : fuseEnd(ball) });
+    const copyTraits = (ball, source, hitTime) => {
+      const { type, radius, containsItem, yarnHits, yarnReadyAt, fuseEnd: end } = source;
+      if (type !== ball.type) {
+        const previous = ball.replicantTransition;
+        const fromRadius = previous
+          ? previous.fromRadius + (ball.radius - previous.fromRadius) * replicantTransitionProgress(previous, hitTime)
+          : ball.radius;
+        ball.replicantTransition = { fromType: ball.type, fromRadius, startedAt: hitTime };
+      }
+      Object.assign(ball, { type, radius });
+      if (containsItem !== undefined) ball.containsItem = containsItem;
+      if (yarnHits !== undefined) {
+        Object.assign(ball, { yarnHits, yarnReadyAt });
+        if (source.yarnTrail) ball.yarnTrail = [yarnTrailSample(ball)];
+      }
+      if (end !== undefined) {
+        fuseEnds.set(ball, end);
+        ball.fuse = Math.max(0, end - hitTime);
+        ball.bornAt = hitTime;
+      }
+      copiedAt.set(ball, hitTime);
+    };
+    const wallBounce = ball => OBJECTS[ball.type].beanbag ? BEANBAG_WALL_RESTITUTION : 1;
     this.soccerBalls = this.soccerBalls.filter(ball => {
       if (removed.has(ball)) return false;
-      const { paint, beanbag, spikeBall, electroBall, eightBall, chaosBall } = OBJECTS[ball.type];
-      if (chaosBall) limitSoccerSpeed(ball, 0, 0, 0);
-      const friction = soccerFriction(ball), restitution = beanbag ? BEANBAG_RESTITUTION : 1;
-      const wallRestitution = beanbag ? BEANBAG_WALL_RESTITUTION : 1;
-      contain(ball, wallRestitution);
+      if (ball.replicantTransition && replicantTransitionProgress(ball.replicantTransition, tickTime) === 1) {
+        delete ball.replicantTransition;
+      }
+      if (OBJECTS[ball.type].chaosBall) limitSoccerSpeed(ball, 0, 0, 0);
+      contain(ball, wallBounce(ball));
       // Growing fences move a ball clear before its next swept movement.
       this.clearBarrierOverlap(ball, fences);
       // Spawned or nudged balls never start a step inside an object or another ball.
@@ -6392,11 +6432,18 @@ class Game {
         }
         if (!overlap) break;
       }
-      contain(ball, wallRestitution);
-      const activeTime = ball.fuse === undefined ? dt : Math.min(dt, ball.fuse,
-        this.tickStart ? Math.max(0, this.elapsed - ball.bornAt) : dt);
-      let remaining = activeTime;
+      contain(ball, wallBounce(ball));
+      const copyTime = copiedAt.get(ball);
+      if (ball.fuse !== undefined) fuseEnds.set(ball, fuseEnd(ball));
+      let activeTime = ball.fuse === undefined ? dt : copyTime !== undefined
+        ? Math.min(dt, fuseEnd(ball) - tickTime)
+        : Math.min(dt, ball.fuse, this.tickStart ? Math.max(0, this.elapsed - ball.bornAt) : dt);
+      let remaining = activeTime - (copyTime === undefined ? 0 : copyTime - tickTime);
       for (let bounce = 0; remaining > 1e-9 && bounce < 12; bounce++) {
+        const { paint, beanbag, spikeBall, electroBall, eightBall, chaosBall, holdsItem, replicant } = OBJECTS[ball.type];
+        const shattersOnContact = holdsItem && this.weapon && this.weapon.expires > this.elapsed + 1e-9;
+        const friction = soccerFriction(ball), restitution = beanbag ? BEANBAG_RESTITUTION : 1;
+        const wallRestitution = wallBounce(ball);
         const speed = Math.hypot(ball.vx, ball.vy);
         const movingTime = friction ? Math.min(remaining, speed / friction) : remaining;
         const travel = Math.max(0, speed * movingTime - friction * movingTime * movingTime / 2);
@@ -6429,8 +6476,9 @@ class Game {
           if (actor.kick && ball.yarnCatContact && Math.hypot(ball.x - ax, ball.y - ay) > ball.radius + actor.radius + 3) {
             ball.yarnCatContact = false;
           }
-          const time = circleContact(ball.x - ax, ball.y - ay, dx - avx * remaining,
-            dy - avy * remaining, ball.radius + actor.radius);
+          const radius = ball.radius + actor.radius;
+          const time = shattersOnContact && actor.kick && Math.hypot(ball.x - ax, ball.y - ay) <= radius ? 0
+            : circleContact(ball.x - ax, ball.y - ay, dx - avx * remaining, dy - avy * remaining, radius);
           if (time < contact) { contact = time; actorHit = { actor, ax, ay, avx, avy }; obstacle = null; objectHit = null; goal = false; }
         }
         ball.x += dx * contact; ball.y += dy * contact;
@@ -6460,17 +6508,39 @@ class Game {
             const targetMinimum = OBJECTS[target.type].chaosBall ? Math.hypot(target.vx, target.vy) : 0;
             const incoming = (ball.vx - target.vx) * normal.x + (ball.vy - target.vy) * normal.y;
             if (incoming < 0) {
+              const targetReplicant = OBJECTS[target.type].replicant;
+              // Capture both sides before collision wear or either transformation changes the source.
+              const targetTraits = replicant ? snapshot(target) : null;
+              const ballTraits = targetReplicant ? snapshot(ball) : null;
               if (wearYarnBall(target, hitTime, this.yarnUnravels)) removed.add(target);
               if (wearYarnBall(ball, hitTime, this.yarnUnravels)) {
+                if (ballTraits) copyTraits(target, ballTraits, hitTime);
                 removed.add(ball);
                 return false;
               }
-              if (removed.has(target)) continue;
-              const mass = soccerMass(ball), targetMass = soccerMass(target);
-              const bounceFactor = beanbag || OBJECTS[target.type].beanbag ? BEANBAG_RESTITUTION : .9;
-              const impulse = -(1 + bounceFactor) * incoming / (1 / mass + 1 / targetMass);
-              ball.vx += impulse / mass * normal.x; ball.vy += impulse / mass * normal.y;
-              target.vx -= impulse / targetMass * normal.x; target.vy -= impulse / targetMass * normal.y;
+              if (!removed.has(target)) {
+                const mass = soccerMass(ball), targetMass = soccerMass(target);
+                const bounceFactor = beanbag || OBJECTS[target.type].beanbag ? BEANBAG_RESTITUTION : .9;
+                const impulse = -(1 + bounceFactor) * incoming / (1 / mass + 1 / targetMass);
+                ball.vx += impulse / mass * normal.x; ball.vy += impulse / mass * normal.y;
+                target.vx -= impulse / targetMass * normal.x; target.vy -= impulse / targetMass * normal.y;
+              }
+              if (ballTraits) {
+                copyTraits(target, ballTraits, hitTime);
+                contain(target, wallBounce(target));
+              }
+              if (targetTraits) {
+                copyTraits(ball, targetTraits, hitTime);
+                if (ball.fuse !== undefined) {
+                  activeTime = Math.min(dt, fuseEnd(ball) - tickTime);
+                  remaining = activeTime - (hitTime - tickTime);
+                }
+              }
+              if (!removed.has(target) && (ballTraits || targetTraits)) {
+                const overlap = Math.max(0, -surface(ball, objectHit).gap);
+                ball.x += normal.x * overlap; ball.y += normal.y * overlap;
+              }
+              if (removed.has(target) && !targetTraits) continue;
             }
             limitSoccerSpeed(target, targetMinimum, -normal.x, -normal.y);
           } else {
@@ -6483,6 +6553,11 @@ class Game {
           }
         } else if (actorHit) {
           const { actor, ax, ay, avx, avy } = actorHit;
+          if (shattersOnContact && actor.kick) {
+            this.shatterItemContainer(ball);
+            removed.add(ball);
+            return false;
+          }
           const x = ax + avx * spent, y = ay + avy * spent;
           const distance = Math.hypot(ball.x - x, ball.y - y);
           const relativeSpeed = Math.hypot(avx - ball.vx, avy - ball.vy);
@@ -6537,10 +6612,10 @@ class Game {
         }
         if (chaosBall || actorHit || objectHit) limitSoccerSpeed(ball, chaosBall ? nextSpeed : 0, normal.x, normal.y);
         ball.x += normal.x * .01; ball.y += normal.y * .01;
-        contain(ball, wallRestitution);
+        contain(ball, wallBounce(ball));
       }
-      contain(ball, wallRestitution);
-      if (ball.fuse !== undefined) {
+      contain(ball, wallBounce(ball));
+      if (ball.fuse !== undefined && !copiedAt.has(ball)) {
         ball.fuse -= activeTime;
         if (ball.fuse <= 1e-9) {
           removed.add(ball);
@@ -6550,6 +6625,14 @@ class Game {
       }
       return true;
     });
+    for (const ball of copiedAt.keys()) {
+      if (removed.has(ball) || ball.fuse === undefined) continue;
+      ball.fuse = fuseEnd(ball) - (tickTime + dt);
+      if (ball.fuse <= 1e-9) {
+        removed.add(ball);
+        detonations.push(ball);
+      }
+    }
     if (removed.size) this.soccerBalls = this.soccerBalls.filter(ball => !removed.has(ball));
     for (const { team } of teamScorings.sort((a, b) => a.time - b.time)) {
       if (team === 'koshi') this.teamEnemyGoals++;
@@ -11350,7 +11433,7 @@ api.CAT_LADY_POINTER = CAT_LADY_POINTER;
 api.ROPE_DARTS = ROPE_DARTS;
 api.hazardEnabled = hazardEnabled;
 Object.assign(api, { catTrackPath, catTrackPoint, catTrackProjection, validateCatTracks, terrainContains, validateTerrainRegions });
-Object.assign(api, { YARN_TRAIL_LENGTH, SOCCER_SHOCK_DURATION });
+Object.assign(api, { YARN_TRAIL_LENGTH, SOCCER_SHOCK_DURATION, replicantTransitionProgress });
 api.OBSTRUCTION_SCORE_TRIGGERS = OBSTRUCTION_SCORE_TRIGGERS;
 api.isBossType = isBossType;
 api.isOctopusType = isOctopusType;

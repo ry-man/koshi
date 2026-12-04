@@ -1896,7 +1896,8 @@ function guidePicture(picture, title, fillBrick = false) {
   ctx.scale(2, 2);
   const [kind, type, variant] = picture.split(':');
   if (kind === 'object' && type.startsWith('soccer-ball')) {
-    drawSoccerBall(ctx, { ...OBJECTS[type], x: 80, y: 42 });
+    drawSoccerBall(ctx, { ...OBJECTS[type], x: 80, y: 42 },
+      item => drawGameItem({ x: 0, y: 0, type: item, keysRequired: 1 }));
   } else if (kind === 'object' && type === 'item-case') {
     drawItemCase(ctx, { x: 80, y: 42, containsItem: 'key' },
       item => drawGameItem({ x: 0, y: 0, type: item, keysRequired: 1 }));
@@ -2938,16 +2939,17 @@ function render(now) {
     }
   }
   for (const enemy of visibleRobots) if (enemy.type === 'robo-cow') drawCowGrass(enemy);
+  const drawContainerContent = type => {
+    if (WEAPONS[type]?.ropeDart) drawRopeDart(0, 0, WEAPONS[type].color, undefined, true);
+    else if (Object.hasOwn(WEAPONS, type)) drawWeapon(0, 0, type);
+    else drawGameItem({ x: 0, y: 0, type, keysRequired: 1 });
+  };
   for (const ball of game.soccerBalls ?? []) {
-    if (visible(ball, ball.yarnTrail ? YARN_TRAIL_LENGTH + 4 : undefined)) drawSoccerBall(ctx, ball);
+    if (visible(ball, ball.yarnTrail ? YARN_TRAIL_LENGTH + 4 : undefined)) drawSoccerBall(ctx, ball, drawContainerContent, game.elapsed);
   }
   for (const effect of game.yarnUnravels ?? []) if (visible(effect)) drawYarnUnravel(ctx, effect);
   for (const item of game.itemCases) if (visible(item)) {
-    drawItemCase(ctx, item, type => {
-      if (WEAPONS[type]?.ropeDart) drawRopeDart(0, 0, WEAPONS[type].color, undefined, true);
-      else if (Object.hasOwn(WEAPONS, type)) drawWeapon(0, 0, type);
-      else drawGameItem({ x: 0, y: 0, type, keysRequired: 1 });
-    });
+    drawItemCase(ctx, item, drawContainerContent);
   }
   for (const effect of game.glassBreaks) if (visible(effect, 180)) drawGlassBreak(ctx, effect);
   for (const effect of game.paintEffects) if (visible(effect, 150)) drawPaintSplash(ctx, effect);

@@ -713,7 +713,7 @@ soccer. Level 2-19 requires three goals and supplies five balls; the original
 
 Custom levels can place **Item Cases** under Objects, including as spawning-brick
 templates. Each is a square glass case with a visible item or weapon inside,
-selected using **Item inside case** (`containsItem` in JSON). Cases have no
+selected using **Item inside** (`containsItem` in JSON). Cases have no
 collision with Koshi or enemies. A melee weapon automatically strikes a case in
 range, spending one use; timed axes keep their normal timer. A fired Rope Dart
 also breaks glass without spending an extra shot. Unarmed contact, passive
@@ -724,6 +724,21 @@ releases its normal collectible at that location. Collection still requires
 pickup range; contained treasure chests require one key. Pause freezes the
 fragments, and restarting restores the authored cases. The guide and a standalone
 practice cover Item Cases; existing campaign levels are unchanged.
+
+**Replicant Balls** come in normal and jumbo sizes and have a copy icon.
+They behave like ordinary soccer balls until they collide with another ball,
+then copy its type, current size, and any remaining fuse, yarn hits, or contained
+pickup. Each ball keeps its own position and responds normally to the impact.
+The copied appearance fades in and the visible size eases to its new radius
+over 0.35 seconds; the new collision radius takes effect immediately.
+When two Replicant Balls collide, each copies the other's pre-impact state.
+
+**Container Balls** are jumbo glass soccer balls with translucent pentagonal
+panels, leaving the pickup inside visible.
+Custom levels can place or spawn them with any Item Case pickup inside. Koshi
+kicks them like ordinary jumbo balls while unarmed. On contact with an equipped
+weapon, the glass shatters and releases the pickup without spending a use.
+Scoring removes the ball without releasing its contents.
 
 ### Cat Tracks
 

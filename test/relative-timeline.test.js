@@ -32,7 +32,7 @@ function fixture(events, duration = 20) {
   const selections = [];
   const context = vm.createContext({
     level: { events, duration }, selectedEvents: new Set([1]),
-    previewGame: { bricks: [] }, FOODS, ITEMS, SHIELDS, WEAPONS, isBossType: require('../src/game.js').isBossType,
+    previewGame: { bricks: [] }, FOODS, ITEMS, OBJECTS, SHIELDS, WEAPONS, isBossType: require('../src/game.js').isBossType,
     timelineDetailIndex: null, timelineGesture: null, readOnly: () => false,
     $: selector => nodes[selector],
     document: { createElement: node, createElementNS: node },
@@ -266,7 +266,7 @@ test('weapon balance records every Official level 1-10 weapon and enemy appearan
   const authoredLevels = require('../src/official-levels.generated.js');
   const level = authoredLevels.find(entry => entry.id === 'official-1-10').level;
   const game = new Game(() => .5, { customLevel: level });
-  const context = vm.createContext({ FOODS, SHIELDS, WEAPONS, isBossType: require('../src/game.js').isBossType });
+  const context = vm.createContext({ FOODS, OBJECTS, SHIELDS, WEAPONS, isBossType: require('../src/game.js').isBossType });
   vm.runInContext(source.slice(source.indexOf('function pointReference('), source.indexOf('function renderPointReference(')), context);
   const points = context.weaponBalanceSeries(level.events, game.bricks, game, level.duration);
   const eventTimes = [...new Set(level.events.filter(event => ['enemy', 'weapon'].includes(event.kind))

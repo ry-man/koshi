@@ -1704,7 +1704,7 @@ arena plus Koshi's weapon). Pausing freezes all battle timers.
    or hammer at their defeat location. Weapons stay until collected and equip with
    their normal hit count. JSON uses `carriesItem` for either item or weapon IDs.
    Connecting such an enemy to a spawning brick preserves its carried pickup.
-   **Objects > Item Case** places a square glass case. Set **Item inside case**
+   **Objects > Item Case** places a square glass case. Set **Item inside**
    to any item or weapon; JSON uses `containsItem` on an `object` / `item-case`
    event or spawning-brick template. Cases do not block Koshi or enemies.
    Swords, hammers and axes automatically strike cases in weapon range, spending
@@ -1712,6 +1712,15 @@ arena plus Koshi's weapon). Pausing freezes all battle timers.
    breaks glass. Unarmed contact, other power-ups and Boost alone do not break it.
    Shattering releases the normal collectible at the case's position and scatters
    fading glass chunks. A contained Treasure Chest requires one key as usual.
+   **Objects > Soccer Ball > Container Ball** uses the same **Item inside** options for
+   a transparent jumbo soccer ball (`object` / `soccer-ball-container` with
+   `containsItem`). Use it in placements or spawning bricks. Unarmed Koshi can
+   kick it normally; touching it with a weapon shatters it without spending a
+   use and releases the pickup. Scoring removes it without dropping the pickup.
+   The same Soccer Ball menu offers **Replicant Ball** and **Jumbo Replicant
+   Ball** (`soccer-ball-replicant` and `soccer-ball-replicant-jumbo`). A Replicant
+   Ball copies the soccer ball it hits, including its current size and
+   contents or remaining fuse. Two Replicant Balls copy each other simultaneously.
    Existing campaign levels are unchanged.
    **Discretize X, Y** snaps board placements and marker moves to the visible
    dots, including spawn templates, track/terrain nodes and arrow-key moves.

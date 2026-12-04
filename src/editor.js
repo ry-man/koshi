@@ -728,10 +728,10 @@ function typeOptions(type, showLifetime) {
   $('#event-crab-direction').disabled = !crab;
   $('#event-carrier-label').hidden = kind !== 'enemy' && kind !== MIXED;
   $('#event-carries-item').disabled = kind !== 'enemy' && kind !== MIXED;
-  const itemCase = kind === 'object' && $('#event-type').value === 'item-case'
-    || (type === MIXED && [...selectedEvents].some(index => level.events[index].kind === 'object' && level.events[index].type === 'item-case'));
-  $('#event-contains-label').hidden = !itemCase;
-  $('#event-contains-item').disabled = !itemCase;
+  const holdsItem = kind === 'object' && OBJECTS[$('#event-type').value]?.holdsItem
+    || (type === MIXED && [...selectedEvents].some(index => level.events[index].kind === 'object' && OBJECTS[level.events[index].type]?.holdsItem));
+  $('#event-contains-label').hidden = !holdsItem;
+  $('#event-contains-item').disabled = !holdsItem;
   const chest = kind === 'item' && $('#event-type').value === 'treasure-chest';
   $('#chest-keys-label').hidden = !chest;
   $('#event-keys-required').disabled = !chest;
@@ -902,7 +902,7 @@ function description(event) {
   return event.kind === 'food' ? `${FOODS[event.type].icon} ${FOODS[event.type].name}`
     : event.kind === 'weapon' ? WEAPONS[event.type].name
       : event.kind === 'item' ? ITEMS[event.type].name
-        : event.kind === 'object' ? `${OBJECTS[event.type].name}${event.type === 'item-case' ? ` · ${ITEMS[event.containsItem]?.name ?? WEAPONS[event.containsItem]?.name}` : ''}`
+        : event.kind === 'object' ? `${OBJECTS[event.type].name}${OBJECTS[event.type].holdsItem ? ` · ${ITEMS[event.containsItem]?.name ?? WEAPONS[event.containsItem]?.name}` : ''}`
         : `${CHARACTERS[event.type]}${event.shield ? ` · ${event.shield} shield (${SHIELDS[event.shield].hits} points)` : ''}${carriedItem(event) ? ` · carries ${ITEMS[carriedItem(event)]?.name ?? WEAPONS[carriedItem(event)]?.name ?? carriedItem(event)}` : ''}`;
 }
 
@@ -929,7 +929,7 @@ function readEvent() {
   if (event.kind === 'enemy' && event.type === 'robo-crab'
     && ['horizontal', 'vertical'].includes($('#event-crab-direction').value)) event.crabDirection = $('#event-crab-direction').value;
   if (event.kind === 'enemy' && $('#event-carries-item').value) event.carriesItem = $('#event-carries-item').value;
-  if (event.kind === 'object' && event.type === 'item-case') event.containsItem = $('#event-contains-item').value;
+  if (event.kind === 'object' && OBJECTS[event.type]?.holdsItem) event.containsItem = $('#event-contains-item').value;
   if (event.kind === 'item' && event.type === 'treasure-chest') {
     event.keysRequired = Number($('#event-keys-required').value || $('#event-keys-required').placeholder || 1);
   }
@@ -1028,7 +1028,7 @@ function populateEventForm() {
     $('#event-carries-item').value = '__mixed-carried-item__';
   }
   else $('#event-carries-item').value = carriers[0] ?? '';
-  const contents = items.filter(event => event.kind === 'object' && event.type === 'item-case').map(event => event.containsItem);
+  const contents = items.filter(event => event.kind === 'object' && OBJECTS[event.type]?.holdsItem).map(event => event.containsItem);
   $('#event-contains-item').querySelector('option[value=""]')?.remove();
   if (contents.length && common(contents) === MIXED) mixedOption($('#event-contains-item'));
   else if (contents.length) $('#event-contains-item').value = contents[0];
@@ -1612,7 +1612,7 @@ function renderBrickInspector(bricks) {
   if (directions.length && common(directions) === MIXED) mixedOption($('#brick-spawn-crab-direction'));
   else $('#brick-spawn-crab-direction').value = directions[0] ?? 'random';
   const contents = chosen.map(brick => brick.spawner)
-    .filter(spawn => spawn?.kind === 'object' && spawn.type === 'item-case').map(spawn => spawn.containsItem);
+    .filter(spawn => spawn?.kind === 'object' && OBJECTS[spawn.type]?.holdsItem).map(spawn => spawn.containsItem);
   $('#brick-spawn-contains-label').hidden = inert || !contents.length;
   $('#brick-spawn-contains-item').disabled = inert || !contents.length;
   $('#brick-spawn-contains-item').querySelector('option[value=""]')?.remove();
@@ -1943,7 +1943,7 @@ function renderBoard() {
       drawBumper(image.getContext('2d'), { ...bumper, x: frameSize / 2, y: frameSize / 2 });
       marker.append(image, label);
     } else if (event.kind === 'object' && OBJECTS[event.type].soccer) {
-      const ball = previewGame.createSoccerBall(point, event.type);
+      const ball = previewGame.createSoccerBall(point, event.type, event.containsItem);
       const frameSize = Math.ceil(ball.radius * (OBJECTS[event.type].spikeBall ? 2.36 : 2)) + 4;
       marker.classList.add('soccer-marker');
       marker.style.width = `${frameSize / previewGame.width * 100}%`;
@@ -2181,18 +2181,18 @@ function pointReference(events, bricks) {
       if (Object.hasOwn(WEAPONS, source.carriesItem ?? '')) addWeapon(source.carriesItem, count, 'drop');
     }
     if (source.kind === 'weapon') addWeapon(source.type, count, origin);
-    if (source.kind === 'object' && source.type === 'item-case' && Object.hasOwn(WEAPONS, source.containsItem)) {
+    if (source.kind === 'object' && OBJECTS[source.type]?.holdsItem && Object.hasOwn(WEAPONS, source.containsItem)) {
       addWeapon(source.containsItem, count, origin);
     }
     if (source.kind === 'object' && OBJECTS[source.type]?.soccer) totals.soccer += count;
   }
   const scoringSpawner = spawns.some(source => ['food', 'enemy', 'weapon'].includes(source.kind)
     || (source.kind === 'object' && (OBJECTS[source.type]?.soccer
-      || source.type === 'item-case' && Object.hasOwn(WEAPONS, source.containsItem))));
+      || OBJECTS[source.type]?.holdsItem && Object.hasOwn(WEAPONS, source.containsItem))));
   const extra = scoringSpawner && [...events, ...spawns].some(source =>
     (source.kind === 'item' && ['battery', 'ditto-stamp'].includes(source.type))
     || (source.kind === 'enemy' && ['battery', 'ditto-stamp'].includes(source.carriesItem))
-    || (source.kind === 'object' && source.type === 'item-case' && ['battery', 'ditto-stamp'].includes(source.containsItem)));
+    || (source.kind === 'object' && OBJECTS[source.type]?.holdsItem && ['battery', 'ditto-stamp'].includes(source.containsItem)));
   return { ...totals, extra };
 }
 
@@ -2202,7 +2202,7 @@ function timeReference(events, bricks, start) {
   for (const source of [...events, ...spawns]) {
     const type = source.kind === 'item' ? source.type
       : source.kind === 'enemy' ? source.carriesItem
-        : source.kind === 'object' && source.type === 'item-case' ? source.containsItem : null;
+        : source.kind === 'object' && OBJECTS[source.type]?.holdsItem ? source.containsItem : null;
     inLevel += (ITEMS[type]?.seconds ?? 0) * (source.group?.count ?? source.randomCount ?? 1);
   }
   return { start, inLevel, total: start + inLevel };
@@ -2257,7 +2257,7 @@ function weaponBalanceSeries(events, bricks, game, duration) {
   const changes = new Map();
   const addChange = (time, source) => {
     const balanceEvent = source.kind === 'enemy' || source.kind === 'weapon'
-      || source.kind === 'object' && source.type === 'item-case' && Object.hasOwn(WEAPONS, source.containsItem);
+      || source.kind === 'object' && OBJECTS[source.type]?.holdsItem && Object.hasOwn(WEAPONS, source.containsItem);
     if (!balanceEvent) return;
     const totals = pointReference([source], []);
     const change = totals.weaponHits - totals.enemy;
@@ -3764,10 +3764,11 @@ function saveBrick(event) {
         && ['horizontal', 'vertical'].includes($('#brick-spawn-crab-direction').value)) {
         entry.spawner.crabDirection = $('#brick-spawn-crab-direction').value;
       }
-      if (entry.spawner?.kind === 'object' && entry.spawner.type === 'item-case'
+      if (entry.spawner?.kind === 'object' && OBJECTS[entry.spawner.type]?.holdsItem
         && ['brick-spawn-item', 'brick-spawner', 'brick-spawn-contains-item'].includes(id)) {
         const content = $('#brick-spawn-contains-item').value;
         if (content !== MIXED) entry.spawner.containsItem = content;
+        else if (!entry.spawner.containsItem) entry.spawner.containsItem = brick.spawner?.containsItem ?? 'smiley-cookie';
       }
       if (entry.spawner?.kind === 'object' && OBJECTS[entry.spawner.type]?.obstruction) {
         if (id === 'brick-spawn-item' || id === 'brick-spawner') Object.assign(entry.spawner, readObstructionFields('brick-spawn'));
@@ -4012,8 +4013,8 @@ function applyToSelected() {
     }
     if ((next.kind !== 'item' || next.type !== 'treasure-chest') && !(next.kind === 'object' && OBJECTS[next.type]?.obstruction && next.keydoor)) delete next.keysRequired;
     else if (next.kind === 'item' && next.type === 'treasure-chest' && keysChanged) next.keysRequired = Number(value('#event-keys-required'));
-    if (next.kind !== 'object' || next.type !== 'item-case') delete next.containsItem;
-    else if (contentChanged || !next.containsItem) next.containsItem = value('#event-contains-item');
+    if (next.kind !== 'object' || !OBJECTS[next.type]?.holdsItem) delete next.containsItem;
+    else if (contentChanged || !next.containsItem) next.containsItem = value('#event-contains-item') || 'smiley-cookie';
     if (!next.random || next.group) delete next.randomCount;
     for (const field of ['color', 'pattern', 'patternColor']) {
       if (next.kind !== 'object' || !OBJECTS[next.type]?.obstruction) delete next[field];
