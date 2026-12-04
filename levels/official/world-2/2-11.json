@@ -1,0 +1,643 @@
+{
+  "version": 1,
+  "id": "Cowabunga Cat",
+  "duration": 120,
+  "goal": 60,
+  "heartCost": 20,
+  "brickSet": 1,
+  "events": [
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-diamond",
+      "x": 0.16903138627848413,
+      "y": 0.2597597597597598,
+      "color": "#f97316",
+      "patternColor": "#dbe6ed",
+      "pattern": "solid",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-diamond",
+      "x": 0.16903138627848413,
+      "y": 0.7402402402402402,
+      "color": "#f97316",
+      "patternColor": "#dbe6ed",
+      "pattern": "solid",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "time": 3,
+      "kind": "enemy",
+      "type": "robo-crab",
+      "x": 0.045206068423315524,
+      "y": 0.46624402179957736,
+      "shield": null,
+      "crabDirection": "vertical"
+    },
+    {
+      "time": 20,
+      "kind": "food",
+      "type": "B",
+      "x": 0.9119832934094957,
+      "y": 0.5,
+      "group": {
+        "shape": "line",
+        "count": 7,
+        "size": 0.8,
+        "angle": 90
+      },
+      "lifetime": 15
+    },
+    {
+      "time": 15,
+      "kind": "item",
+      "type": "surf-board-green",
+      "x": 0.009827406178981635,
+      "y": 0.017795573351128906
+    },
+    {
+      "time": 3,
+      "kind": "enemy",
+      "type": "robo-crab",
+      "x": 0.3636140286223205,
+      "y": 0.46624402179957736,
+      "shield": null,
+      "crabDirection": "horizontal"
+    },
+    {
+      "time": 3,
+      "kind": "enemy",
+      "type": "robo-crab",
+      "x": 0.6112646643326577,
+      "y": 0.46624402179957736,
+      "shield": null,
+      "crabDirection": "vertical"
+    },
+    {
+      "time": 20,
+      "kind": "enemy",
+      "type": "mouse",
+      "x": 0.3636140286223205,
+      "y": 0.46624402179957736,
+      "group": {
+        "shape": "circle",
+        "count": 3
+      },
+      "shield": null
+    },
+    {
+      "time": 30,
+      "kind": "item",
+      "type": "battery",
+      "x": 0.16903138627848413,
+      "y": 0.46624402179957736
+    },
+    {
+      "time": 55,
+      "kind": "enemy",
+      "type": "ram",
+      "x": 0.6466433265769916,
+      "y": 0.5,
+      "group": {
+        "shape": "line",
+        "count": 2,
+        "size": 0.8,
+        "angle": 90
+      },
+      "shield": null
+    },
+    {
+      "time": 45,
+      "kind": "food",
+      "type": "P",
+      "x": 0.9827406178981635,
+      "y": 0.4982760538316094,
+      "group": {
+        "shape": "line",
+        "count": 8,
+        "angle": 90
+      },
+      "lifetime": 15
+    },
+    {
+      "time": 60,
+      "kind": "item",
+      "type": "battery",
+      "x": 0.16903138627848413,
+      "y": 0.9146924702480258
+    },
+    {
+      "time": 60,
+      "kind": "item",
+      "type": "surf-board-green",
+      "x": 0.009827406178981635,
+      "y": 1
+    },
+    {
+      "time": 80,
+      "kind": "enemy",
+      "type": "wheel",
+      "x": 0.3813033597444874,
+      "y": 1,
+      "shield": null
+    },
+    {
+      "time": 80,
+      "kind": "enemy",
+      "type": "wheel",
+      "x": 0.3636140286223205,
+      "y": 0,
+      "shield": null
+    },
+    {
+      "time": 80,
+      "kind": "enemy",
+      "type": "wheel",
+      "x": 1,
+      "y": 0.4982760538316094,
+      "shield": null,
+      "carriesItem": "cat-block"
+    },
+    {
+      "time": 75,
+      "kind": "food",
+      "type": "P",
+      "x": 0.4343713531109883,
+      "y": 0.4982760538316094,
+      "group": {
+        "shape": "circle",
+        "count": 8
+      },
+      "lifetime": 15
+    },
+    {
+      "time": 40,
+      "kind": "item",
+      "type": "surf-board-blue",
+      "x": 0.5758860020883239,
+      "y": 0.9787565343120899
+    },
+    {
+      "time": 90,
+      "kind": "food",
+      "type": "C",
+      "x": 0.06289539954548247,
+      "y": 0.4982760538316094,
+      "group": {
+        "shape": "line",
+        "count": 5,
+        "angle": 90
+      },
+      "lifetime": 15
+    },
+    {
+      "time": 105,
+      "kind": "food",
+      "type": "S",
+      "random": true,
+      "randomCount": 5,
+      "lifetime": 15
+    }
+  ],
+  "terrains": [
+    {
+      "id": "terrain-1",
+      "type": "water",
+      "nodes": [
+        {
+          "x": 0.6820219888213255,
+          "y": -0.07830052274496718
+        },
+        {
+          "x": 0.6820219888213255,
+          "y": 1.106884662440218
+        },
+        {
+          "x": 0.8412259689208279,
+          "y": 1.106884662440218
+        },
+        {
+          "x": 0.8412259689208279,
+          "y": -0.07830052274496718
+        }
+      ]
+    }
+  ],
+  "bossLevel": false,
+  "killGoal": 0,
+  "survive": false,
+  "catBlock": {
+    "description": "To earn Cat Block: Defeat the enemy carrying it then collect it.",
+    "messages": {
+      "item": "Koshi found the Cat Block!",
+      "enemy": "Koshi found a Cat Block carried by an enemy!",
+      "chest": "Koshi opened the treasure chest and found the Cat Block!",
+      "achievement": "Koshi earned the Cat Block!"
+    },
+    "trigger": {
+      "type": "carrier"
+    }
+  },
+  "cutscene": {
+    "theme": "catnip-beach",
+    "lines": [
+      {
+        "speaker": "boss",
+        "text": "Presenting our sophisticated technological breakthrough. I call it, the surfboard!",
+        "actors": [
+          {
+            "character": "koshi",
+            "x": 0.28,
+            "y": 0.65
+          },
+          {
+            "character": "wheel",
+            "x": 0.82,
+            "y": 0.7,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-blue"
+            ]
+          },
+          {
+            "character": "ram",
+            "x": 0.58,
+            "y": 0.65,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-green"
+            ]
+          },
+          {
+            "character": "boss",
+            "x": 0.1,
+            "y": 0.65,
+            "accessories": [
+              "item:surf-board-red"
+            ]
+          }
+        ]
+      },
+      {
+        "speaker": "wheel",
+        "text": "Water stinksssss! But I cannot sssstop catching rad wavesss!",
+        "actors": [
+          {
+            "character": "koshi",
+            "x": 0.28,
+            "y": 0.65
+          },
+          {
+            "character": "wheel",
+            "x": 0.82,
+            "y": 0.7,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-blue"
+            ]
+          },
+          {
+            "character": "ram",
+            "x": 0.58,
+            "y": 0.65,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-green"
+            ]
+          },
+          {
+            "character": "boss",
+            "x": 0.1,
+            "y": 0.65,
+            "accessories": [
+              "item:surf-board-red"
+            ]
+          }
+        ]
+      },
+      {
+        "speaker": "koshi",
+        "text": "Mind giving me a lesson, clanker?",
+        "actors": [
+          {
+            "character": "koshi",
+            "x": 0.28,
+            "y": 0.65
+          },
+          {
+            "character": "wheel",
+            "x": 0.82,
+            "y": 0.7,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-blue"
+            ]
+          },
+          {
+            "character": "ram",
+            "x": 0.58,
+            "y": 0.65,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-green"
+            ]
+          },
+          {
+            "character": "boss",
+            "x": 0.1,
+            "y": 0.65,
+            "accessories": [
+              "item:surf-board-red"
+            ]
+          }
+        ]
+      },
+      {
+        "speaker": "wheel",
+        "text": "I only take cash paymentsssss. Too many cyberattackssss on my bank account.",
+        "actors": [
+          {
+            "character": "koshi",
+            "x": 0.28,
+            "y": 0.65
+          },
+          {
+            "character": "wheel",
+            "x": 0.82,
+            "y": 0.7,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-blue"
+            ]
+          },
+          {
+            "character": "ram",
+            "x": 0.58,
+            "y": 0.65,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-green"
+            ]
+          },
+          {
+            "character": "boss",
+            "x": 0.1,
+            "y": 0.65,
+            "accessories": [
+              "item:surf-board-red"
+            ]
+          }
+        ]
+      },
+      {
+        "speaker": "boss",
+        "text": "You fool! Do not help the enemy!",
+        "actors": [
+          {
+            "character": "koshi",
+            "x": 0.28,
+            "y": 0.65
+          },
+          {
+            "character": "wheel",
+            "x": 0.82,
+            "y": 0.7,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-blue"
+            ]
+          },
+          {
+            "character": "ram",
+            "x": 0.58,
+            "y": 0.65,
+            "accessories": [
+              "sunglasses",
+              "item:surf-board-green"
+            ]
+          },
+          {
+            "character": "boss",
+            "x": 0.1,
+            "y": 0.65,
+            "accessories": [
+              "item:surf-board-red"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "levelInfo": {
+    "pages": [
+      {
+        "title": "Surf Boards",
+        "text": "Surf boards allow Koshi to move over water without falling in for a limited time. The time remaining will appear on the board itself.\n\nRed surf boards are enabled for a short time (5s), green for longer (15s), and blue for the longest time (30s).",
+        "graphics": [
+          "item:surf-board-red",
+          "item:surf-board-green",
+          "item:surf-board-blue"
+        ]
+      }
+    ]
+  },
+  "brickTypes": [
+    {
+      "edge": "right",
+      "start": 0.5,
+      "end": 0.625,
+      "kind": "normal",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "top",
+      "start": 0.2,
+      "end": 0.4,
+      "kind": "fast",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "top",
+      "start": 0.6,
+      "end": 0.8,
+      "kind": "fast",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "top",
+      "start": 0.4,
+      "end": 0.6,
+      "kind": "normal",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": {
+        "kind": "weapon",
+        "type": "bronze",
+        "region": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.6137829371660217,
+            "y": 0
+          },
+          {
+            "x": 0.6216448621092071,
+            "y": 0.9982195634369547
+          },
+          {
+            "x": 0,
+            "y": 1
+          }
+        ]
+      }
+    },
+    {
+      "edge": "left",
+      "start": 0.625,
+      "end": 0.75,
+      "kind": "normal",
+      "crumbler": 3,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "right",
+      "start": 0.625,
+      "end": 0.75,
+      "kind": "normal",
+      "crumbler": 3,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "bottom",
+      "start": 0.4,
+      "end": 0.6,
+      "kind": "normal",
+      "crumbler": 3,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "left",
+      "start": 0.25,
+      "end": 0.375,
+      "kind": "cinder"
+    },
+    {
+      "edge": "left",
+      "start": 0.125,
+      "end": 0.25,
+      "kind": "cinder"
+    },
+    {
+      "edge": "right",
+      "start": 0.125,
+      "end": 0.25,
+      "kind": "cinder"
+    },
+    {
+      "edge": "right",
+      "start": 0.25,
+      "end": 0.375,
+      "kind": "cinder"
+    }
+  ]
+}
