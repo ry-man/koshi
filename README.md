@@ -2839,7 +2839,7 @@ Balls may be scheduled placements or single-use spawning-brick objects.
 
 Custom levels can also place jumbo and explosive balls, including explosive
 jumbo balls. Jumbo balls have twice the radius and eight times the mass in
-ball-to-ball collisions; other interactions are unchanged. Explosive balls
+ball-to-ball collisions. Explosive balls
 start a fuse when they appear: blue lasts 30 seconds, green 15 and red 5.
 Their colored panels turn green at 15 seconds remaining and red at 5; a number
 on the ball shows whole seconds remaining, rounded up. At zero,
@@ -2854,11 +2854,23 @@ quarter second per ball. The ball shrinks and changes from blue through green
 to red, leaving a wavy, fading yarn trail up to 192 game units long. On the final hit
 it stops colliding immediately and shrinks to a point in a puff of smoke.
 
+Paintballs are glossy red, green, or blue spheres in normal and jumbo sizes.
+They repaint bricks on impact, using the same 1.05-second splash and colors as paintbrushes:
+red makes a brick fast, green makes it normal, and blue makes it slow. A hit
+on a matching brick does not splash. Goal and Cinder bricks cannot be painted.
+Paintballs do not run out of paint.
+
+Beanbag balls come in normal and jumbo sizes, with multicolored stitched panels.
+They slow down four times as quickly as normal balls. They bounce off bricks
+with enough speed to roll back into play, but barely rebound off other objects.
+
 The editor's Soccer Ball picker and spawning bricks offer all variants. Their object types
 are `soccer-ball`, `soccer-ball-blue`, `soccer-ball-green`, `soccer-ball-red`,
 `soccer-ball-jumbo`, `soccer-ball-jumbo-blue`, `soccer-ball-jumbo-green`,
-`soccer-ball-jumbo-red`, `soccer-ball-yarn-red`, `soccer-ball-yarn-green`, and
-`soccer-ball-yarn-blue`.
+`soccer-ball-jumbo-red`, `soccer-ball-yarn-red`, `soccer-ball-yarn-green`,
+`soccer-ball-yarn-blue`, `soccer-ball-paint-red`, `soccer-ball-paint-green`,
+`soccer-ball-paint-blue`, `soccer-ball-paint-jumbo-red`, `soccer-ball-paint-jumbo-green`,
+`soccer-ball-paint-jumbo-blue`, `soccer-ball-beanbag`, and `soccer-ball-beanbag-jumbo`.
 
 A Goal (`kind: "goal"`) replaces a boundary brick with top-down white netting
 and a silver metal frame, open toward the board. It remains solid to Koshi and

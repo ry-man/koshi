@@ -659,6 +659,14 @@ once per quarter second per ball. The ball shrinks, shifts from blue through
 green to red, and leaves a fading yarn trail as it rolls. On the last hit it
 shrinks to a point in a puff of smoke without bouncing.
 
+Paintballs are glossy red, green, or blue and come in normal and jumbo sizes.
+Like paintbrushes, they turn bricks fast, normal, or slow, respectively, and
+splash only when the color changes. Goal and Cinder bricks cannot be painted.
+They can repaint bricks repeatedly. Beanbag balls also come in normal and
+jumbo sizes, with multicolored stitched panels. They slow down four times as
+quickly as normal balls, bounce back into play off bricks, and barely rebound
+off other objects.
+
 A **Goal** is an unclickable, immutable boundary brick, like Cinder, drawn as a
 top-down soccer goal with white netting and a silver frame. Its opening faces
 the board. Koshi and enemies still collide with it. It cannot have modifiers

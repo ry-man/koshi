@@ -1409,25 +1409,63 @@ function drawYarnWindings(ctx, radius, hue) {
   ctx.restore();
 }
 
+function drawBeanbagPanels(ctx, radius) {
+  const colors = ['#d83e48', '#254a9a', '#25815f', '#f7be35'];
+  const start = Math.PI * .1;
+  const seam = angle => {
+    const x = Math.cos(angle), y = Math.sin(angle);
+    return { x, y, cx: x * .55 - y * .21, cy: y * .55 + x * .21 };
+  };
+  ctx.scale(radius, radius);
+  for (const [i, color] of colors.entries()) {
+    const angle = start + i * Math.PI / 2;
+    const a = seam(angle), b = seam(angle + Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(-.18, -.28);
+    ctx.quadraticCurveTo(a.cx, a.cy, a.x, a.y);
+    ctx.arc(0, 0, 1, angle, angle + Math.PI / 2);
+    ctx.quadraticCurveTo(b.cx, b.cy, -.18, -.28);
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = '#2c2534'; ctx.lineWidth = .055; ctx.stroke();
+  }
+  const shade = ctx.createRadialGradient(-.36, -.44, .04, 0, 0, 1);
+  shade.addColorStop(0, '#fff3d990'); shade.addColorStop(.44, '#fff3d900');
+  shade.addColorStop(1, '#161b36a0');
+  ctx.fillStyle = shade; ctx.fillRect(-1, -1, 2, 2);
+  ctx.strokeStyle = '#fff2d6a8'; ctx.lineWidth = .025;
+  ctx.setLineDash([.045, .045]);
+  for (let i = 0; i < 4; i++) {
+    const { x, y, cx, cy } = seam(start + i * Math.PI / 2);
+    ctx.beginPath(); ctx.moveTo(-.18, -.28);
+    ctx.quadraticCurveTo(cx, cy, x, y); ctx.stroke();
+  }
+}
+
 function drawSoccerBall(ctx, ball) {
   const radius = ball.radius ?? 16;
+  const { paint, beanbag, color } = OBJECTS[ball.type] ?? ball;
   const yarnHits = ball.yarnHits;
   const hue = yarnHits === undefined ? 0
     : yarnHits > 10 ? 130 + (211 - 130) * (yarnHits - 10) / 5
     : 5 + (130 - 5) * Math.max(0, yarnHits - 5) / 5;
   if (yarnHits !== undefined) drawYarnTrail(ctx, ball, hue);
-  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.angle ?? 0);
+  ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(paint ? 0 : ball.angle ?? 0);
   const face = ctx.createRadialGradient(-radius * .35, -radius * .4, 1, 0, 0, radius);
-  const colors = yarnHits !== undefined ? [76, 49, 29].map(light => `hsl(${hue} 68% ${light}%)`)
+  const colors = paint ? ['#ffffff', color, '#202936']
+    : yarnHits !== undefined ? [76, 49, 29].map(light => `hsl(${hue} 68% ${light}%)`)
     : ball.fuse === undefined ? ['#ffffff', '#f1f3f2', '#a0afb4']
       : ball.fuse > 15 ? ['#a7d6ff', '#287dcc', '#17446c']
         : ball.fuse > 5 ? ['#b2f3b4', '#399d4a', '#205d2a'] : ['#ffc0b8', '#cd4136', '#78271f'];
-  face.addColorStop(0, colors[0]); face.addColorStop(.7, colors[1]); face.addColorStop(1, colors[2]);
+  face.addColorStop(0, colors[0]);
+  if (paint) face.addColorStop(.28, color);
+  face.addColorStop(.7, colors[1]); face.addColorStop(1, colors[2]);
   ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
   ctx.fillStyle = face; ctx.fill(); ctx.strokeStyle = '#253039'; ctx.lineWidth = 1.3; ctx.stroke(); ctx.clip();
   if (yarnHits !== undefined) {
     drawYarnWindings(ctx, radius, hue);
-  } else {
+  } else if (beanbag) {
+    drawBeanbagPanels(ctx, radius);
+  } else if (!paint) {
     const pentagon = (x, y, size, angle) => {
       ctx.beginPath();
       for (let i = 0; i < 5; i++) {
@@ -1653,6 +1691,9 @@ function drawPaintSplash(ctx, effect) {
   const progress = Math.max(0, Math.min(1, effect.age / effect.duration));
   const expansion = 1 - (1 - progress) ** 3;
   const spread = 24 + 90 * expansion;
+  // Slime splashes supply their own scale and keep the original offset and puddle outline.
+  const baseScale = effect.scale === undefined ? .5 : 1;
+  const scale = effect.scale ?? baseScale;
   ctx.save();
   ctx.globalAlpha *= Math.min(1, (1 - progress) / .45);
   ctx.fillStyle = effect.color ?? ITEMS[effect.type].color;
@@ -1662,13 +1703,14 @@ function drawPaintSplash(ctx, effect) {
   for (const part of effect.members) ctx.rect(part.x, part.y, part.w, part.h);
   ctx.clip();
   ctx.beginPath();
-  ctx.arc(effect.x, effect.y, (20 + 30 * expansion) * (effect.scale ?? 1), 0, Math.PI * 2);
+  ctx.arc(effect.x, effect.y, (20 + 30 * expansion) * scale, 0, Math.PI * 2);
+  ctx.lineWidth *= baseScale;
   ctx.fill(); ctx.stroke();
   ctx.restore();
   // The spray escapes the brick face so it remains visible against freshly matching paint.
-  ctx.translate(effect.x + effect.nx * 8, effect.y + effect.ny * 8);
+  ctx.translate(effect.x + effect.nx * 8 * baseScale, effect.y + effect.ny * 8 * baseScale);
   ctx.rotate(Math.atan2(effect.ny, effect.nx));
-  if (effect.scale !== undefined) ctx.scale(effect.scale, effect.scale);
+  ctx.scale(scale, scale);
   ctx.beginPath();
   for (let i = 0; i < 24; i++) {
     const angle = i * Math.PI * 2 / 24;

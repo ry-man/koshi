@@ -508,9 +508,7 @@ function showCategory(category) {
 
 function syncPalettes() {
   const families = [
-    ['Soccer Ball', 'soccer-ball', 'soccer-ball-blue', 'soccer-ball-green', 'soccer-ball-red',
-      'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
-      'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue'],
+    ['Soccer Ball', ...Object.keys(OBJECTS).filter(type => OBJECTS[type].soccer)],
     ['Stopwatch', 'stopwatch', 'stopwatch-green', 'stopwatch-blue'],
     ['Cat Shield', 'cat-shield-red', 'cat-shield-green', 'cat-shield-blue'],
     ['Surf Board', 'surf-board-red', 'surf-board-green', 'surf-board-blue'],

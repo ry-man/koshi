@@ -155,43 +155,50 @@ test('all brushes emit matching splashes only on recoloring, including the final
     assert.equal(effect.age, 0, 'pause freezes the animation');
     game.resume(); game.update(.1);
     assert.ok(effect.age > .09);
-    game.state = 'won'; game.update(.7);
-    assert.equal(game.paintEffects.length, 1, 'the splash remains visible well beyond the old half-second duration');
-    game.update(.7);
-    assert.equal(game.paintEffects.length, 0, 'animations expire even after winning');
+    game.state = 'won'; game.update(.94);
+    assert.equal(game.paintEffects.length, 1, 'the splash is still visible at 1.04 seconds');
+    game.update(.02);
+    assert.equal(game.paintEffects.length, 0, 'the splash expires at 1.05 seconds even after winning');
     game.reset();
     assert.equal(game.paintEffects.length, 0);
   }
 });
 
-test('paint splashes use matching paint, large outward droplets and a slower fade', () => {
+test('paint splashes use matching paint and compact outward droplets that fade', () => {
   for (const [type, item] of paints) {
-    const fills = [], clips = [], ellipses = [];
+    const fills = [], clips = [], ellipses = [], arcs = [], origins = [];
     const stack = [];
     const context = {
-      globalAlpha: 1,
-      save() { stack.push({ globalAlpha: this.globalAlpha, fillStyle: this.fillStyle }); },
+      globalAlpha: 1, zoom: 1,
+      save() { stack.push({ globalAlpha: this.globalAlpha, fillStyle: this.fillStyle, zoom: this.zoom }); },
       restore() { Object.assign(this, stack.pop()); },
-      beginPath() {}, arc() {}, stroke() {}, translate() {}, rotate() {}, moveTo() {}, lineTo() {}, closePath() {},
+      beginPath() {}, stroke() {}, rotate() {}, moveTo() {}, lineTo() {}, closePath() {},
+      arc(x, y, radius) { arcs.push(radius * this.zoom); },
+      translate(x, y) { origins.push([x, y]); },
+      scale(x) { this.zoom *= x; },
       rect(...args) { clips.push(args); }, clip() {},
-      ellipse(...args) { ellipses.push(args); },
+      ellipse(x, y, rx, ry) { ellipses.push([x, y, rx, ry].map(value => value * this.zoom)); },
       fill() { fills.push({ color: this.fillStyle, alpha: this.globalAlpha }); },
     };
     const members = [{ x: 10, y: 20, w: 40, h: 30 }, { x: 50, y: 20, w: 20, h: 30 }];
-    const effect = { type, x: 30, y: 40, nx: 0, ny: 1, duration: 1.4, members };
-    drawPaintSplash(context, { ...effect, age: .1 });
+    const effect = { type, x: 30, y: 40, nx: 0, ny: 1, duration: 1.05, members };
+    drawPaintSplash(context, { ...effect, age: 0 });
     assert.deepEqual(clips, [[10, 20, 40, 30], [50, 20, 20, 30]]);
+    assert.equal(arcs[0], 10, 'the initial puddle radius is half its old 20-unit radius');
+    assert.equal(arcs[1], 1.25, 'droplet highlights also scale down');
+    assert.deepEqual(origins[0], [30, 44], 'the spray starts four units off the contact face');
+    assert.deepEqual(ellipses[0].slice(2), [7, 4], 'the initial droplet radii are halved');
     assert.ok(fills.some(fill => fill.color === item.color && fill.alpha === 1));
     assert.ok(fills.some(fill => fill.color === '#fff8e6'), 'droplets have contrasting highlights');
     const firstX = ellipses[0][0];
     fills.length = 0; ellipses.length = 0; context.globalAlpha = 1;
-    drawPaintSplash(context, { ...effect, age: .8 });
+    drawPaintSplash(context, { ...effect, age: .6 });
     assert.ok(ellipses[0][0] > firstX, 'droplets expand outward');
-    assert.ok(ellipses.some(([x, y]) => Math.hypot(x, y) > 100), 'spray extends over 100 board units');
+    assert.ok(ellipses.some(([x, y]) => Math.hypot(x, y) > 50), 'spray reaches just over 50 board units');
     assert.ok(fills.every(fill => fill.alpha > .9), 'paint stays bold for more than half a second');
-    assert.ok(ellipses.every(([x, y, rx, ry]) => x > 0 && rx >= 7 && ry >= 4), 'large droplets spray outward from the contact face');
+    assert.ok(ellipses.every(([x, y, rx, ry]) => x > 0 && rx < 7 && ry < 4), 'droplets shrink as they spray outward');
     fills.length = 0;
-    drawPaintSplash(context, { ...effect, age: 1.25 });
+    drawPaintSplash(context, { ...effect, age: .94 });
     assert.ok(fills.every(fill => fill.alpha < .5));
     assert.equal(stack.length, 0);
   }
@@ -212,7 +219,6 @@ test('paint splash origins and normals match the actual contacted face in both o
       assert.ok(effect.members.some(part => effect.x >= part.x && effect.x <= part.x + part.w
         && effect.y >= part.y && effect.y <= part.y + part.h));
       assert.ok(Math.abs(Math.hypot(game.cat.x - effect.x, game.cat.y - effect.y) - game.cat.radius) < .1);
-      assert.equal(effect.duration, 1.4);
     }
   }
 });

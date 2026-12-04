@@ -113,7 +113,7 @@ test('enemy palette separates bosses without changing category, selection, or re
       { value: 'tom-frog', textContent: 'Tom the Frog' }] };
   const entry = { select, palette, signature: null, buttons: [] };
   const context = vm.createContext({
-    palettes: new Map([['event-type', entry]]), MIXED: '', isBossType,
+    palettes: new Map([['event-type', entry]]), MIXED: '', isBossType, OBJECTS,
     readOnly: () => false,
     $: () => ({ value: 'enemy', parentElement: {} }),
     document: { createElement: node, querySelectorAll: () => [] },
@@ -222,7 +222,9 @@ test('color variants share a tile, preserve their types and start a fresh placem
     ['item', ['stopwatch', 'stopwatch-green', 'stopwatch-blue']],
     ['object', ['soccer-ball', 'soccer-ball-blue', 'soccer-ball-green', 'soccer-ball-red',
       'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
-      'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue']],
+      'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue',
+      'soccer-ball-paint-red', 'soccer-ball-paint-green', 'soccer-ball-paint-blue', 'soccer-ball-beanbag',
+      'soccer-ball-paint-jumbo-red', 'soccer-ball-paint-jumbo-green', 'soccer-ball-paint-jumbo-blue', 'soccer-ball-beanbag-jumbo']],
   ]) {
     const values = types.map(type => id === 'event-type' ? type : `${kind}:${type}`);
     const select = { value: values[1], disabled: false, parentElement: {},
@@ -230,7 +232,7 @@ test('color variants share a tile, preserve their types and start a fresh placem
     const palette = node('div'), entry = { select, palette, signature: null, buttons: [] };
     let placements = 0, locked = false;
     const context = vm.createContext({
-      palettes: new Map([[id, entry]]), MIXED: '', readOnly: () => locked,
+      palettes: new Map([[id, entry]]), MIXED: '', OBJECTS, readOnly: () => locked,
       $: () => ({ value: kind, disabled: false, parentElement: {} }),
       document: { createElement: node, querySelectorAll: () => [] }, Event: class {},
       picture: () => node('span'), startPlacement: () => placements++,

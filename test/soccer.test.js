@@ -483,6 +483,86 @@ test('all soccer variants round-trip as placements and spawns and score in ordin
   }
 });
 
+test('paintballs recolor merged bricks repeatedly without spending brush uses', () => {
+  for (const size of ['', '-jumbo']) {
+    const game = arena(), brick = edgeBrick(game, 'top');
+    const adjacent = game.bricks.find(other => other.y === brick.y && other.x > brick.x);
+    adjacent.absorbedBy = brick.id;
+    brick.kind = 'slow';
+    game.collectItem({ type: 'paint-pencil-blue' });
+    const shotAt = (type, x = brick.x + brick.w / 2) => {
+      const shot = game.createSoccerBall({ x, y: brick.y + brick.h + 70 }, type);
+      shot.vy = -320;
+      game.soccerBalls = [shot];
+      roll(game, .25);
+      assert.ok(shot.vy > 0, 'the ball rebounds, even after repainting');
+      return shot;
+    };
+    for (const [index, [color, kind]] of [['red', 'fast'], ['green', 'normal'], ['blue', 'slow']].entries()) {
+      const type = `soccer-ball-paint${size}-${color}`;
+      const shot = shotAt(type);
+      assert.equal(brick.kind, kind);
+      assert.equal(adjacent.kind, kind);
+      assert.equal(game.paintEffects.length, index + 1);
+      const effect = game.paintEffects.at(-1);
+      assert.equal(effect.duration, 1.05, 'paintballs use the same shortened splash as brushes');
+      assert.equal(effect.color, OBJECTS[type].paint.color);
+      assert.equal(effect.type, undefined, 'no paintbrush swing on Koshi');
+      assert.equal(effect.x, shot.x);
+      assert.equal(effect.y, brick.y + brick.h);
+      assert.equal(effect.ny, 1);
+      assert.ok(effect.members.some(part => part.sourceId === adjacent.id));
+      shotAt(type);
+      assert.equal(game.paintEffects.length, index + 1, 'matching brick does not splash');
+    }
+    brick.kind = 'cinder';
+    shotAt(`soccer-ball-paint${size}-red`);
+    assert.equal(brick.kind, 'cinder');
+    adjacent.absorbedBy = null;
+    brick.kind = 'goal';
+    shotAt(`soccer-ball-paint${size}-red`, brick.x + 4);
+    assert.equal(brick.kind, 'goal');
+    assert.equal(game.paintEffects.length, 3);
+    assert.equal(game.paintBrush.uses, 1);
+  }
+});
+
+test('both beanbag sizes stop sooner but rebound far enough off bricks for a follow-up kick', () => {
+  for (const size of ['', '-jumbo']) {
+    const game = arena(), brick = edgeBrick(game, 'top');
+    const beanbagType = `soccer-ball-beanbag${size}`, normalType = `soccer-ball${size}`;
+    const launch = (type, x, y, vx, vy) => {
+      const shot = game.createSoccerBall({ x, y }, type);
+      Object.assign(shot, { vx, vy });
+      game.soccerBalls = [shot];
+      return shot;
+    };
+    const beanbag = launch(beanbagType, 300, 300, 240, 0);
+    roll(game, .65);
+    assert.equal(beanbag.vx, 0);
+    assert.ok(Math.abs(beanbag.x - 372) < 1e-6);
+    const normal = launch(normalType, 300, 300, 240, 0);
+    roll(game, .65);
+    assert.ok(normal.vx > 150 && normal.x > 430, 'ordinary balls keep rolling');
+    const x = brick.x + brick.w / 2, face = brick.y + brick.h;
+    const shot = launch(beanbagType, x, face + OBJECTS[beanbagType].radius + 10, 0, -300);
+    roll(game, .05);
+    assert.ok(shot.vy > 180 && shot.vy < 220, 'beanbag rebounds more softly than a standard ball');
+    roll(game, .6);
+    assert.equal(shot.vy, 0);
+    assert.ok(shot.y - shot.radius - face > 2 * game.cat.radius, 'Koshi fits between the brick and the ball');
+    const startY = face + game.cat.radius + 1;
+    Object.assign(game.cat, { x, y: startY + 24 });
+    game.updateSoccerBalls(.1, x, startY, new Map());
+    assert.ok(shot.vy > 0, 'Koshi can kick the ball back toward the middle');
+
+    game.cat.x = 150; game.cat.y = 150;
+    const ordinary = launch(normalType, x, face + OBJECTS[normalType].radius + 10, 0, -300);
+    roll(game, .05);
+    assert.ok(ordinary.vy > 290, 'ordinary wall bounce remains lively');
+  }
+});
+
 test('Koshi kicks yarn balls through their full hit count, shrinking them until they disappear on contact', () => {
   for (const [color, hits, radius] of [['red', 5, 16], ['green', 10, 24], ['blue', 15, 32]]) {
     const game = arena();

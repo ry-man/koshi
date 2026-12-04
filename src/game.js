@@ -196,11 +196,27 @@ const OBJECTS = {
   'obstruction-v': { name: 'V Obstruction', icon: 'V', color: '#718596', obstruction: 'v', width: 192, height: 96 },
   'obstruction-oval': { name: 'Oval Obstruction', icon: '\u2b2d', color: '#718596', obstruction: 'oval', width: 144, height: 96 },
 };
+for (const [size, label, radius] of [['', '', 16], ['-jumbo', 'Jumbo ', 32]]) {
+  for (const [id, name, color] of [
+    ['red', 'Red', '#cd4136'], ['green', 'Green', '#399d4a'], ['blue', 'Blue', '#287dcc'],
+  ]) {
+    OBJECTS[`soccer-ball-paint${size}-${id}`] = { name: `${name} ${label}Paintball`, icon: '⚽',
+      soccer: true, radius, color, paint: ITEMS[`paint-pencil-${id}`] };
+  }
+  OBJECTS[`soccer-ball-beanbag${size}`] = { name: `${label}Beanbag Ball`, icon: '⚽',
+    soccer: true, radius, color: '#e7aa25', beanbag: true };
+}
 function needsBrickSpawnClearance(type) {
   return type === 'ditto-stamp' || type === 'saw-blade' || type === 'chisel' || type === 'scrambler'
     || Boolean(ITEMS[type]?.paintUses);
 }
 const SOCCER_FRICTION = 100;
+const BEANBAG_FRICTION = 400;
+const BEANBAG_RESTITUTION = .12;
+const BEANBAG_WALL_RESTITUTION = .7;
+function soccerFriction(ball) {
+  return OBJECTS[ball.type].beanbag ? BEANBAG_FRICTION : SOCCER_FRICTION;
+}
 const YARN_TRAIL_LENGTH = 192;
 const YARN_TRAIL_SPACING = 4;
 const YARN_HIT_COOLDOWN = .25;
@@ -3890,9 +3906,10 @@ function brickNormal(x, y, brick) {
   return distance ? { x: dx / distance, y: dy / distance } : null;
 }
 
-function reflectVelocity(vx, vy, normal) {
+function reflectVelocity(vx, vy, normal, restitution = 1) {
   const incoming = vx * normal.x + vy * normal.y;
-  return incoming < 0 ? { vx: vx - 2 * incoming * normal.x, vy: vy - 2 * incoming * normal.y } : { vx, vy };
+  const impulse = (1 + restitution) * incoming;
+  return incoming < 0 ? { vx: vx - impulse * normal.x, vy: vy - impulse * normal.y } : { vx, vy };
 }
 
 function levelObjective(level) {
@@ -6285,7 +6302,7 @@ class Game {
     ];
     const goals = bricks.filter(part => this.bricks[part.id].kind === 'goal');
     const goalEdge = part => regions.get(part.sourceId ?? part.afterId ?? part.id).edge;
-    const contain = ball => {
+    const contain = (ball, restitution) => {
       const limits = { left: faces.left + ball.radius, right: faces.right - ball.radius,
         top: faces.top + ball.radius, bottom: faces.bottom - ball.radius };
       for (const part of goals) {
@@ -6294,10 +6311,10 @@ class Game {
         const length = vertical ? part.h : part.w;
         if (along >= start + ball.radius && along <= start + length - ball.radius) limits[edge] = faces[edge];
       }
-      if (ball.x < limits.left) { ball.x = limits.left; ball.vx = Math.abs(ball.vx); }
-      if (ball.x > limits.right) { ball.x = limits.right; ball.vx = -Math.abs(ball.vx); }
-      if (ball.y < limits.top) { ball.y = limits.top; ball.vy = Math.abs(ball.vy); }
-      if (ball.y > limits.bottom) { ball.y = limits.bottom; ball.vy = -Math.abs(ball.vy); }
+      if (ball.x < limits.left) { ball.x = limits.left; if (ball.vx < 0) ball.vx *= -restitution; }
+      if (ball.x > limits.right) { ball.x = limits.right; if (ball.vx > 0) ball.vx *= -restitution; }
+      if (ball.y < limits.top) { ball.y = limits.top; if (ball.vy < 0) ball.vy *= -restitution; }
+      if (ball.y > limits.bottom) { ball.y = limits.bottom; if (ball.vy > 0) ball.vy *= -restitution; }
       return limits;
     };
     const actors = [{ ...this.cat, oldX: startX, oldY: startY, kick: true },
@@ -6329,7 +6346,10 @@ class Game {
     const tickTime = this.tickStart?.time ?? this.elapsed - dt;
     this.soccerBalls = this.soccerBalls.filter(ball => {
       if (removed.has(ball)) return false;
-      contain(ball);
+      const { paint, beanbag } = OBJECTS[ball.type];
+      const friction = soccerFriction(ball), restitution = beanbag ? BEANBAG_RESTITUTION : 1;
+      const wallRestitution = beanbag ? BEANBAG_WALL_RESTITUTION : 1;
+      contain(ball, wallRestitution);
       // Growing fences move a ball clear before its next swept movement.
       this.clearBarrierOverlap(ball, fences);
       // Spawned or nudged balls never start a step inside an object or another ball.
@@ -6343,19 +6363,20 @@ class Game {
         }
         if (!overlap) break;
       }
-      contain(ball);
+      contain(ball, wallRestitution);
       const activeTime = ball.fuse === undefined ? dt : Math.min(dt, ball.fuse,
         this.tickStart ? Math.max(0, this.elapsed - ball.bornAt) : dt);
       let remaining = activeTime;
       for (let bounce = 0; remaining > 1e-9 && bounce < 12; bounce++) {
         const speed = Math.hypot(ball.vx, ball.vy);
-        const movingTime = Math.min(remaining, speed / SOCCER_FRICTION);
-        const travel = Math.max(0, speed * movingTime - SOCCER_FRICTION * movingTime * movingTime / 2);
+        const movingTime = Math.min(remaining, speed / friction);
+        const travel = Math.max(0, speed * movingTime - friction * movingTime * movingTime / 2);
         const dx = speed ? ball.vx / speed * travel : 0, dy = speed ? ball.vy / speed * travel : 0;
         let contact = 1, obstacle = null, actorHit = null, objectHit = null, goal = false;
         const closedWalls = walls.filter(wall => !goals.some(part => goalEdge(part) === wall.edge
           && Number.isFinite(this.goalEntry(ball, dx, dy, part, wall.edge))));
-        for (const part of [...bricks, ...fences, ...closedWalls]) {
+        // Backstop walls can share a face with a brick; paint needs the actual contact.
+        for (const part of paint ? [...closedWalls, ...bricks, ...fences] : [...bricks, ...fences, ...closedWalls]) {
           const edge = regions.get(part.sourceId ?? part.afterId ?? part.id)?.edge;
           const isGoal = this.bricks[part.id]?.kind === 'goal';
           const entry = isGoal ? this.goalEntry(ball, dx, dy, part, edge) : Infinity;
@@ -6386,7 +6407,7 @@ class Game {
         ball.angle += travel * contact / ball.radius;
         if (travel * contact > 0) recordYarnTrail(ball);
         const spent = remaining * contact;
-        const nextSpeed = Math.max(0, speed - SOCCER_FRICTION * spent);
+        const nextSpeed = Math.max(0, speed - friction * spent);
         if (speed) { ball.vx *= nextSpeed / speed; ball.vy *= nextSpeed / speed; }
         remaining -= spent;
         if (goal) {
@@ -6414,12 +6435,13 @@ class Game {
               }
               if (removed.has(target)) continue;
               const mass = soccerMass(ball), targetMass = soccerMass(target);
-              const impulse = -(1 + .9) * incoming / (1 / mass + 1 / targetMass);
+              const bounceFactor = beanbag || OBJECTS[target.type].beanbag ? BEANBAG_RESTITUTION : .9;
+              const impulse = -(1 + bounceFactor) * incoming / (1 / mass + 1 / targetMass);
               ball.vx += impulse / mass * normal.x; ball.vy += impulse / mass * normal.y;
               target.vx -= impulse / targetMass * normal.x; target.vy -= impulse / targetMass * normal.y;
             }
           } else {
-            Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal));
+            Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal, restitution));
             if (kind === 'bumper') {
               ball.vx *= OBJECTS[target.type].speedMultiplier; ball.vy *= OBJECTS[target.type].speedMultiplier;
               target.hitAt = this.elapsed;
@@ -6453,11 +6475,11 @@ class Game {
               actor.source.strikerBall = null;
               actor.source.strikerSpeed = 0;
             }
-            const restitution = actor.kick ? .5 : .8;
-            ball.vx -= (1 + restitution) * incoming * normal.x;
-            ball.vy -= (1 + restitution) * incoming * normal.y;
+            const bounceFactor = beanbag ? restitution : actor.kick ? .5 : .8;
+            ball.vx -= (1 + bounceFactor) * incoming * normal.x;
+            ball.vy -= (1 + bounceFactor) * incoming * normal.y;
             if (actor.kick) {
-              const limits = contain(ball);
+              const limits = contain(ball, wallRestitution);
               const nx = limits.left > faces.left && ball.x - limits.left <= actor.radius ? 1
                 : limits.right < faces.right && limits.right - ball.x <= actor.radius ? -1 : 0;
               const ny = limits.top > faces.top && ball.y - limits.top <= actor.radius ? 1
@@ -6476,12 +6498,15 @@ class Game {
         } else {
           normal = brickNormal(ball.x, ball.y, obstacle);
           if (!normal) break;
-          Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal));
+          if (paint && !obstacle.barrier && obstacle.id !== undefined && ball.vx * normal.x + ball.vy * normal.y < 0) {
+            this.repaintBrick(obstacle.id, paint, ball, { color: paint.color });
+          }
+          Object.assign(ball, reflectVelocity(ball.vx, ball.vy, normal, obstacle.barrier ? restitution : wallRestitution));
         }
         ball.x += normal.x * .01; ball.y += normal.y * .01;
-        contain(ball);
+        contain(ball, wallRestitution);
       }
-      contain(ball);
+      contain(ball, wallRestitution);
       if (ball.fuse !== undefined) {
         ball.fuse -= activeTime;
         if (ball.fuse <= 1e-9) {
@@ -7195,12 +7220,13 @@ class Game {
     for (const ball of this.soccerBalls) {
       const ballAlong = area.vertical ? ball.y : ball.x;
       const ballNormal = area.vertical ? ball.x : ball.y;
+      const friction = soccerFriction(ball);
       const distance = Math.hypot(ballNormal - area.normal,
         ballAlong - Math.max(area.start, Math.min(area.end, ballAlong)));
       if (distance < nearest && (ballNormal - area.face) * area.inward >= 0) {
         const speed = Math.hypot(ball.vx, ball.vy);
-        const lookahead = Math.min(.6, speed / SOCCER_FRICTION);
-        const travelTime = speed ? lookahead - SOCCER_FRICTION * lookahead * lookahead / (2 * speed) : 0;
+        const lookahead = Math.min(.6, speed / friction);
+        const travelTime = speed ? lookahead - friction * lookahead * lookahead / (2 * speed) : 0;
         nearbyTarget = ballAlong + (area.vertical ? ball.vy : ball.vx) * travelTime;
         nearest = distance;
       }
@@ -7208,7 +7234,7 @@ class Game {
       if (velocity * area.inward >= -1e-9) continue;
       const normal = area.vertical ? ball.x : ball.y;
       const time = (area.normal - normal) / velocity;
-      const stoppingTime = Math.hypot(ball.vx, ball.vy) / SOCCER_FRICTION;
+      const stoppingTime = Math.hypot(ball.vx, ball.vy) / friction;
       const intercept = (area.vertical ? ball.y : ball.x) + (area.vertical ? ball.vy : ball.vx) * time;
       if (time < 0 || time > stoppingTime / 2 || time >= earliest
         || intercept < area.start - enemy.radius || intercept > area.end + enemy.radius) continue;
@@ -10318,35 +10344,39 @@ class Game {
     for (const id of new Set(contacts.map(part => part.id))) {
       if (this.paintTouching.has(id)) continue;
       this.paintTouching.add(id);
-      const brick = this.bricks[id];
-      if (!this.paintBrush || sawed || ['cinder', 'goal'].includes(brick.kind)) continue;
-      const paint = ITEMS[this.paintBrush.type];
-      if (brick.kind === paint.paintKind) continue;
-      for (const member of this.bricks) {
-        if (member.id !== id && member.absorbedBy !== id) continue;
-        member.kind = paint.paintKind;
-        member.readyAt = 0;
-      }
-      this.brickRevision++;
-      const members = this.brickParts().filter(part => part.id === id).map(part => ({ ...part }));
-      const contact = members.reduce((closest, part) => {
-        const x = Math.max(part.x, Math.min(part.x + part.w, this.cat.x));
-        const y = Math.max(part.y, Math.min(part.y + part.h, this.cat.y));
-        const distance = Math.hypot(x - this.cat.x, y - this.cat.y);
-        if (closest && distance >= closest.distance) return closest;
-        if (distance > 0) return { x, y, distance, nx: (this.cat.x - x) / distance, ny: (this.cat.y - y) / distance };
-        const face = [
-          { x: part.x, y, nx: -1, ny: 0, depth: x - part.x },
-          { x: part.x + part.w, y, nx: 1, ny: 0, depth: part.x + part.w - x },
-          { x, y: part.y, nx: 0, ny: -1, depth: y - part.y },
-          { x, y: part.y + part.h, nx: 0, ny: 1, depth: part.y + part.h - y },
-        ].reduce((nearest, face) => face.depth < nearest.depth ? face : nearest);
-        return { ...face, distance };
-      }, null);
-      this.paintEffects.push({ type: this.paintBrush.type, age: 0, duration: 1.4,
-        x: contact.x, y: contact.y, nx: contact.nx, ny: contact.ny, members });
-      if (--this.paintBrush.uses === 0) this.clearEquippedItem();
+      if (!this.paintBrush || sawed) continue;
+      const type = this.paintBrush.type;
+      if (this.repaintBrick(id, ITEMS[type], this.cat, { type }) && --this.paintBrush.uses === 0) this.clearEquippedItem();
     }
+  }
+
+  repaintBrick(id, paint, point, effect) {
+    const brick = this.bricks[id];
+    if (brick.kind === paint.paintKind || brick.kind === 'cinder' || brick.kind === 'goal') return false;
+    for (const member of this.bricks) {
+      if (member.id !== id && member.absorbedBy !== id) continue;
+      member.kind = paint.paintKind;
+      member.readyAt = 0;
+    }
+    this.brickRevision++;
+    const members = this.brickParts().filter(part => part.id === id).map(part => ({ ...part }));
+    const contact = members.reduce((closest, part) => {
+      const x = Math.max(part.x, Math.min(part.x + part.w, point.x));
+      const y = Math.max(part.y, Math.min(part.y + part.h, point.y));
+      const distance = Math.hypot(x - point.x, y - point.y);
+      if (closest && distance >= closest.distance) return closest;
+      if (distance > 0) return { x, y, distance, nx: (point.x - x) / distance, ny: (point.y - y) / distance };
+      const face = [
+        { x: part.x, y, nx: -1, ny: 0, depth: x - part.x },
+        { x: part.x + part.w, y, nx: 1, ny: 0, depth: part.x + part.w - x },
+        { x, y: part.y, nx: 0, ny: -1, depth: y - part.y },
+        { x, y: part.y + part.h, nx: 0, ny: 1, depth: part.y + part.h - y },
+      ].reduce((nearest, face) => face.depth < nearest.depth ? face : nearest);
+      return { ...face, distance };
+    }, null);
+    this.paintEffects.push({ ...effect, age: 0, duration: 1.05,
+      x: contact.x, y: contact.y, nx: contact.nx, ny: contact.ny, members });
+    return true;
   }
 
   stampBrick(brick, parts) {
