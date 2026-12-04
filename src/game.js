@@ -58,6 +58,7 @@ const FOODS = {
   K: { icon: '🎂', value: 8, name: 'Birthday cake' },
 };
 const CAMPAIGN_FOOD_ORDER = ['S', 'P', 'B', 'C', 'L', 'F', 'H'];
+const MITT_TYPES = ['mitt-red', 'mitt-green', 'mitt-blue'];
 const ITEMS = {
   'smiley-cookie': { name: 'Smiley Cookie', icon: '🍪', color: '#fff2d6' },
   stopwatch: { name: 'Red Stopwatch (+10s)', icon: '⏱️', color: '#d94a4a', seconds: 10 },
@@ -69,6 +70,9 @@ const ITEMS = {
   eggplant: { name: 'Eggplant (-10 food)', icon: '🍆', color: '#8956aa' },
   'saw-blade': { name: 'Saw Blade', icon: '⚙', color: '#c4cdd5' },
   chisel: { name: 'Chisel', icon: '⚒', color: '#c9955c' },
+  'mitt-red': { name: 'Red Mitt', icon: '🧤', color: '#ed5555', mittThrows: 1, mittOutline: '#ffaaaa', mittWeb: '#922d2d' },
+  'mitt-green': { name: 'Green Mitt', icon: '🧤', color: '#63d877', mittThrows: 2, mittOutline: '#b7f5bf', mittWeb: '#28743a' },
+  'mitt-blue': { name: 'Blue Mitt', icon: '🧤', color: '#519eff', mittThrows: 3, mittOutline: '#b1d5ff', mittWeb: '#255391' },
   scrambler: { name: 'Scrambler', icon: '🥚', color: '#8f55bd' },
   'magic-sunglasses': { name: 'Magical Sunglasses', icon: '🕶', color: '#d989ff' },
   'kitty-cape': { name: 'Kitty Cape', icon: '⚡', color: '#b5d77c' },
@@ -4031,6 +4035,7 @@ class Game {
     this.obstructions = [];
     this.obstructionDestructions = [];
     this.goalEffects = [];
+    this.mittDrops = [];
     this.eightBallBeams = [];
     this.yarnUnravels = [];
     this.activationsRemaining = this.level.activationLimit ?? null;
@@ -4087,6 +4092,7 @@ class Game {
     this.sawStartedAt = null;
     this.brickDestructions = [];
     this.equippedItem = null;
+    this.mittBall = null;
     this.chisel = false;
     this.brickSplits = [];
     this.scramblerEffect = null;
@@ -4304,6 +4310,28 @@ class Game {
     return ['playing', 'paused'].includes(this.state) && !this.cat.vx && !this.cat.vy
       && this.brickParts().some(part =>
         this.bricks[part.id].boost && this.touchingPart(part));
+  }
+
+  get mittReady() {
+    return this.mittBall !== null && this.state === 'playing' && !this.bossDefeated
+      && this.brickParts().some(part => this.touchingPart(part));
+  }
+
+  throwMittBall(x, y) {
+    if (!this.mittReady || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const camera = this.camera();
+    if (x < camera.x || x > camera.x + camera.width || y < camera.y || y > camera.y + camera.height) return false;
+    const dx = x - this.cat.x, dy = y - this.cat.y, distance = Math.hypot(dx, dy);
+    if (!distance) return false;
+    this.releaseMittBall(dx / distance * SOCCER_MAX_SPEED, dy / distance * SOCCER_MAX_SPEED);
+    const throws = ITEMS[this.equippedItem].mittThrows;
+    if (throws > 1) this.equippedItem = MITT_TYPES[throws - 2];
+    else {
+      this.mittDrops.push({ type: this.equippedItem, x: this.cat.x - 34, y: this.cat.y - 18,
+        age: 0, duration: 1.1, angle: -.3 });
+      this.clearEquippedItem();
+    }
+    return true;
   }
 
   steer(id, x, y) {
@@ -6468,6 +6496,7 @@ class Game {
           if (time < contact) { contact = time; objectHit = solid; obstacle = null; goal = false; }
         }
         const elapsed = activeTime - remaining;
+        const canCatch = ITEMS[this.equippedItem]?.mittThrows && !this.mittBall;
         for (const actor of actors) {
           if (actor.type === 'robo-koshi' && !electroBall) continue;
           const avx = (actor.x - actor.oldX) / dt, avy = (actor.y - actor.oldY) / dt;
@@ -6477,7 +6506,12 @@ class Game {
             ball.yarnCatContact = false;
           }
           const radius = ball.radius + actor.radius;
-          const time = shattersOnContact && actor.kick && Math.hypot(ball.x - ax, ball.y - ay) <= radius ? 0
+          // A released ball can hit Koshi again once it has cleared him.
+          if (actor.kick && ball.mittReleased) {
+            if (Math.hypot(ball.x - ax, ball.y - ay) <= radius) continue;
+            delete ball.mittReleased;
+          }
+          const time = actor.kick && (canCatch || shattersOnContact) && Math.hypot(ball.x - ax, ball.y - ay) <= radius ? 0
             : circleContact(ball.x - ax, ball.y - ay, dx - avx * remaining, dy - avy * remaining, radius);
           if (time < contact) { contact = time; actorHit = { actor, ax, ay, avx, avy }; obstacle = null; objectHit = null; goal = false; }
         }
@@ -6553,6 +6587,19 @@ class Game {
           }
         } else if (actorHit) {
           const { actor, ax, ay, avx, avy } = actorHit;
+          if (actor.kick && canCatch) {
+            if (ball.fuse !== undefined) {
+              ball.fuse = fuseEnd(ball) - (tickTime + dt);
+              ball.bornAt = tickTime + dt;
+            }
+            if (ball.fuse !== undefined && ball.fuse <= 1e-9) detonations.push(ball);
+            else {
+              ball.mittCaughtAt = hitTime;
+              this.mittBall = ball;
+            }
+            removed.add(ball);
+            return false;
+          }
           if (shattersOnContact && actor.kick) {
             this.shatterItemContainer(ball);
             removed.add(ball);
@@ -6661,7 +6708,7 @@ class Game {
   }
 
   updateSoccerEffects(seconds) {
-    for (const field of ['goalEffects', 'yarnUnravels']) {
+    for (const field of ['goalEffects', 'yarnUnravels', 'mittDrops']) {
       this[field] = this[field].filter(effect => {
         effect.age += seconds;
         return effect.age < effect.duration - 1e-9;
@@ -10365,6 +10412,7 @@ class Game {
   }
 
   clearEquippedItem() {
+    if (this.mittBall) this.releaseMittBall();
     this.equippedItem = null;
     this.chisel = false;
     this.dittoStamp = false;
@@ -10373,13 +10421,23 @@ class Game {
     this.brickStamps = this.brickStamps.filter(effect => !effect.capturing);
   }
 
+  releaseMittBall(vx = 0, vy = 0) {
+    const ball = this.mittBall;
+    delete ball.mittCaughtAt;
+    Object.assign(ball, { x: this.cat.x, y: this.cat.y, vx, vy, mittReleased: true });
+    if (ball.yarnTrail) ball.yarnTrail = [yarnTrailSample(ball)];
+    ball.yarnCatContact = false;
+    this.soccerBalls.push(ball);
+    this.mittBall = null;
+  }
+
   equipItem(type) {
     if (type === 'ditto-stamp' && this.dittoStamp) return;
     this.clearEquippedItem();
     this.equippedItem = type;
     if (type === 'chisel') this.chisel = true;
     else if (type === 'ditto-stamp') this.dittoStamp = true;
-    else this.paintBrush = { type, uses: ITEMS[type].paintUses };
+    else if (ITEMS[type].paintUses) this.paintBrush = { type, uses: ITEMS[type].paintUses };
   }
 
   collectItem(item) {
@@ -10393,7 +10451,7 @@ class Game {
       if (!this.collectCatBlock('chest')) return false;
       this.keys -= keysRequired;
     }
-    if (item.type === 'chisel' || item.type === 'ditto-stamp' || ITEMS[item.type]?.paintUses) {
+    if (item.type === 'chisel' || item.type === 'ditto-stamp' || ITEMS[item.type]?.paintUses || ITEMS[item.type]?.mittThrows) {
       this.equipItem(item.type);
       return;
     }
@@ -10915,6 +10973,15 @@ class Game {
     this.updateBubbleTrap(dt);
     this.updateCatCircleTrap(dt);
     if (this.checkOffscreenDeath()) { this.tickStart = null; return; }
+    const heldBall = this.mittBall;
+    if (heldBall?.fuse !== undefined) {
+      heldBall.fuse -= this.elapsed - heldBall.bornAt;
+      heldBall.bornAt = this.elapsed;
+      if (heldBall.fuse <= 1e-9) {
+        this.mittBall = null;
+        this.detonateSoccerBall({ ...heldBall, x: this.cat.x, y: this.cat.y });
+      }
+    }
     this.updateBarriers(dt);
     this.prepareSpawns();
     this.spawnCustomEvents();

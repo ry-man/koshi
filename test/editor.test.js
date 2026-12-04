@@ -220,6 +220,7 @@ test('color variants share a tile, preserve their types and start a fresh placem
   });
   for (const id of ['event-type', 'brick-spawn-item']) for (const [kind, types] of [
     ['item', ['stopwatch', 'stopwatch-green', 'stopwatch-blue']],
+    ['item', ['mitt-red', 'mitt-green', 'mitt-blue']],
     ['object', ['soccer-ball', 'soccer-ball-blue', 'soccer-ball-green', 'soccer-ball-red',
       'soccer-ball-jumbo', 'soccer-ball-jumbo-blue', 'soccer-ball-jumbo-green', 'soccer-ball-jumbo-red',
       'soccer-ball-yarn-red', 'soccer-ball-yarn-green', 'soccer-ball-yarn-blue',

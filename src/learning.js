@@ -36,6 +36,7 @@ const GUIDE = [
       [ITEMS.eggplant.name, 'A harmful pickup: subtracts 10 food points, but never lowers your score below zero.', 'item:eggplant'],
       [ITEMS['saw-blade'].name, 'Koshi instantly grows a ring of ears shaped into rapidly spinning saw teeth. His next brick contact other than Cinder or Goal permanently turns the entire current brick shape into Cinder, overriding its contact effects. It shakes, smokes, and fades into concrete, then Koshi returns to normal. Existing Cinder and Goal bricks do not use the saw; extra saw pickups do not stack. Cracker Causeway introduces it.', 'item:saw-blade'],
       [ITEMS.chisel.name, 'A steel blade and wooden handle float beside Koshi. His next touch on a merged brick splits it into separate bricks, all matching the merged brick’s type and attributes, with smoke puffing along the new seams. Touching a single brick does not use it; a different equipped item replaces it, while power-ups can stack. Available for custom-level placements and spawners only.', 'item:chisel'],
+      ['Mitt', 'This baseball mitt goes in Koshi’s left-hand item slot and catches one soccer ball at a time. While touching a brick with a ball in the mitt, click anywhere on the board to throw the ball that way without moving Koshi. Blue has three throws, green has two, and red has one. The mitt changes color after each throw and falls away after the last. Switching tools drops the ball, and explosive balls keep their fuses running while held. Available in custom levels and Mitt practice.', ['item:mitt-red', 'item:mitt-green', 'item:mitt-blue']],
       [ITEMS.scrambler.name, 'A wacky purple egg fades every brick to black, then sparkles and smoke burst out as a fast light wave swirls around the board and the shuffled bricks fade back in. Brick positions, sizes, and merged shapes stay put, so a small brick can inherit the attributes of a large one. Available for custom-level placements and spawners only.', 'item:scrambler'],
       [ITEMS['ditto-stamp'].name, 'An orange wooden stamp follows Koshi without sparkles. His first stop after pickup captures that brick’s properties with a press onto its center. The stamp returns beside him with matching ink, then presses onto his next landing brick’s center to copy the properties before contact effects run, preserving destination size and merged shape. Cooldown, Crumbler uses, Toggle counter and spawner state start fresh. Portals never act as sources or consume the stamp; merging Warped bricks can be copied. Spring bounces do not capture a source because Koshi does not stop. Pickup while resting waits for a new landing. Midair redirects keep the captured copy. Extra stamps do not stack. A colored ripple marks the change. A held Saw Blade takes priority and leaves the stamp unused.', 'item:ditto-stamp'],
       ...['pencil', 'wide', 'roller'].map(brush => {
@@ -62,7 +63,7 @@ const GUIDE = [
       ['Cinder blocks', 'Grey concrete blocks with two recessed holes are permanently solid. Koshi stops when he runs into one, but you cannot click it to aim. They have no modifiers or contact effects, do not advance Toggle counters, and cannot be absorbed by Warped bricks.', 'special:cinder'],
       ['Soccer goals', 'A goal replaces a boundary brick with white netting and a silver metal frame seen from above. It cannot be selected or changed by power-ups, and cannot be absorbed. Koshi still stops against it. Kick a soccer ball through its board-facing opening to score: the ball disappears in a sparking cloud.', 'special:goal'],
       ['Soccer Ball', 'A soccer ball is a neutral object, not a pickup or enemy. Bump it while moving to kick it; off-center contact changes its direction. It rolls, bounces and gradually stops. Custom levels can also use jumbo balls, which have twice the radius and eight times the mass in ball collisions, and explosive balls with blue (30 seconds), green (15) or red (5) fuses. Explosions hurt Koshi and enemies; jumbo blasts reach twice as far. Yarn balls come in red (5 hits), green (10) and blue (15). Hits from Koshi or another soccer ball make them shrink, change color and leave a fading trail. Each ball can lose at most one hit every quarter second. On the last hit, it shrinks away in a puff of smoke without bouncing. Scoring removes any ball without an explosion.', Object.keys(OBJECTS).filter(type => OBJECTS[type].soccer && !OBJECTS[type].holdsItem && !OBJECTS[type].replicant).map(type => `object:${type}`)],
-      ['Container Ball', 'This transparent jumbo ball holds any item or weapon that fits in an Item Case. Unarmed, Koshi kicks it like an ordinary jumbo soccer ball. If he touches it while holding a weapon, the glass shatters and leaves the pickup behind without spending a weapon use. Scoring removes the ball without releasing its contents. Available in custom levels and spawning bricks.', 'object:soccer-ball-container'],
+      ['Container Ball', 'This transparent jumbo ball holds any item or weapon that fits in an Item Case. Koshi catches it in an empty Mitt or kicks it like an ordinary jumbo soccer ball when unarmed. Otherwise, touching it with a weapon shatters the glass and leaves the pickup behind without spending a weapon use. Scoring removes the ball without releasing its contents. Available in custom levels and spawning bricks.', 'object:soccer-ball-container'],
       ['Replicant Ball', 'Marked with a copy icon, Replicant Balls come in normal and jumbo sizes. They roll and bounce normally until they hit another soccer ball. Then they copy its type, size, remaining fuse or yarn hits, and any contained pickup, without copying its position or motion. If two Replicant Balls collide, they copy each other at the same time and swap sizes if different.', ['object:soccer-ball-replicant', 'object:soccer-ball-replicant-jumbo']],
     ],
   },
@@ -280,6 +281,7 @@ const LESSONS = [
   { id: 'item-case', title: 'Item Case', instruction: 'Aim at the outlined brick to collect a sword, then strike the glass case automatically. Watch the glass chunks fade and collect the key released from inside.' },
   { id: 'robo-cat-lady', title: 'Robo Cat Lady', instruction: 'Collect a sword and intercept Robo Cat Lady. When the red star appears at the end of her laser, Koshi steers toward it.' },
   { id: 'robo-star', title: 'Robo Star', instruction: 'Collect a sword and strike Robo Star while it floats. When it implodes, its pull bends your path until you touch the black hole or five seconds pass.' },
+  { id: 'mitt', title: 'Mitt', instruction: 'Aim at the outlined brick to collect the red mitt and catch the soccer ball. Once Koshi reaches the brick, click anywhere on the board to throw the ball.' },
 ];
 
 class Tutorial {
@@ -570,6 +572,10 @@ class Tutorial {
     if (id === 'chisel') addItem(id, .45);
     if (id === 'scrambler') addItem(id);
     if (id === 'paintbrush') addItem('paint-wide-green');
+    if (id === 'mitt') {
+      addItem('mitt-red', .25);
+      game.soccerBalls.push(game.createSoccerBall(along(.75)));
+    }
     if (id === 'keys') {
       addItem('key');
       const chest = game.createCollectible(0, 'treasure-chest', null, along(.8));
@@ -703,6 +709,7 @@ class Tutorial {
       scrambler: game.scrambleCount > 0,
       'ditto-stamp': this.stampCaptured && this.actions > 1 && !game.dittoStamp && game.dittoSource === null,
       paintbrush: this.target.kind === 'normal',
+      mitt: game.mittDrops.length > 0,
       keys: game.catBlockCollected && game.catBlockEvents.includes('chest'),
     }[id] ?? (id.startsWith('slime-') && this.held && game.stuckUntil === 0);
     if (success) { this.completed.add(id); this.currentComplete = true; }

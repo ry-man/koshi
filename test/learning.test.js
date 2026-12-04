@@ -136,6 +136,7 @@ test('tutorial covers every contact surface, enemy, and new item mechanic, and u
   }
   for (const type of Object.keys(ITEMS)) {
     const id = type.startsWith('cat-shield-') ? 'cat-shield'
+      : type.startsWith('mitt-') ? 'mitt'
       : type.startsWith('surf-board-') ? 'surf-board'
       : type.startsWith('ice-skate-') ? 'ice-skate'
       : type.startsWith('stopwatch') ? 'stopwatch'

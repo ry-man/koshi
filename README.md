@@ -2470,7 +2470,7 @@ geometry. Midair redirects and Portal travel retain the captured source.
 Picking up a stamp while already resting waits for a new landing; Spring
 bounces do not capture a source because Koshi does not stop. Extra pickups
 do not stack; a held Saw Blade takes priority and preserves the stamp.
-The Chisel, Ditto Stamp, and all paintbrushes share a single equipped-item
+The Chisel, Ditto Stamp, paintbrushes, and Mitt share a single equipped-item
 slot: picking up a different equipped item replaces the current one. Immediate-use
 power-ups stack without replacing the equipped item. Weapons use a separate
 single slot, carried on Koshi's right; the equipped item is carried on his left.
@@ -2480,6 +2480,15 @@ then splits that group into individual bricks matching the merged brick's type
 and attributes. Smoke puffs appear along the new seams. Touching an unmerged
 brick does not use it; a different equipped item replaces it. It is available for
 custom-level placements and spawners only.
+The baseball Mitt (`mitt-red`, `mitt-green`, `mitt-blue`) catches the first soccer
+ball Koshi touches while the mitt is empty. The ball eases into the mitt without
+shrinking. Once he's touching a brick, click
+or tap a spot on the board to throw the ball in that direction without moving
+Koshi or activating a brick. Blue has three throws, green has two, and red has
+one. The mitt changes to the next color after each throw and tumbles away and
+fades after the last. Replacing a loaded mitt drops the ball back onto the
+board. Explosive ball fuses keep ticking while held. Available in the custom
+level editor, in spawners, and in Mitt practice.
 The Scrambler (`scrambler`) is a wacky purple egg with small, separate spiral
 eyes and a cracked seam. On pickup, all bricks quickly fade to black as their
 gameplay attributes shuffle between brick groups. Sparkles and smoke burst out

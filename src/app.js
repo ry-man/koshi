@@ -4,7 +4,7 @@
 const { Game, LEVELS, CHARACTERS, WEAPONS, ITEMS, CAT_SHIELDS, CAT_BLOCK_MESSAGES, OBJECTS, COOLDOWNS, SLIMES, SHIELDS, FOODS, CONVEYOR_SPEED, COW_EAT_DURATION, brickEnabled, validateCustomLevel, levelObjective, brickRegions, brickShape, brickRecharge, brickSlime, brickSpring, brickSpikes, brickConveyor } = globalThis.KoshiGame;
 const { isBossType, SHARPSHOOTER_BOW, CAT_LADY_POINTER, YARN_TRAIL_LENGTH, SOCCER_SHOCK_DURATION } = globalThis.KoshiGame;
 const { drawRoboCatLady, drawRoboCatLadyDeath, drawSoccerLightning, drawYarnUnravel } = globalThis.KoshiBrickVisuals;
-const { decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, drawBoost, traceSawBlade, drawBarrier, drawCatCircle, drawSoccerBall, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawGoal, drawPaintbrush, drawPaintSplash, drawSurfBoard, drawIceSkate, drawWaterSplash, terrainPathData } = globalThis.KoshiBrickVisuals;
+const { decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, specialLabel, drawBoost, traceSawBlade, drawBarrier, drawCatCircle, drawSoccerBall, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawGoal, drawMitt, drawMittBall, drawPaintbrush, drawPaintSplash, drawSurfBoard, drawIceSkate, drawWaterSplash, terrainPathData } = globalThis.KoshiBrickVisuals;
 const { GUIDE, LESSONS, Tutorial } = globalThis.KoshiLearning;
 const { SaveSlots, levelStats } = globalThis.KoshiSaves;
 const { collectibleTotals, levelRewardStates, catBlockIcon, goldStarIcon } = globalThis.KoshiCollectibles;
@@ -792,6 +792,11 @@ function makeBrickButtons() {
     }
     button.addEventListener('click', event => {
       if (!game.brickVisible(brick)) return;
+      if (event.detail === 0 && game.mittReady) {
+        const { x, y } = brickClickPoint(event, brick);
+        if (game.throwMittBall(x, y)) syncUI();
+        return;
+      }
       if (game.activeTurret) {
         if (event.detail !== 0) return;
         const { x, y } = brickClickPoint(event, brick);
@@ -861,6 +866,13 @@ board.addEventListener('click', event => {
   const touch = (event.pointerType || boardPointerType) === 'touch';
   boardPointerType = '';
   if (event.detail === 0 || game.state !== 'playing') return;
+  if (game.mittReady) {
+    const { x, y } = boardPoint(event);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (game.throwMittBall(x, y)) syncUI();
+    return;
+  }
   if (game.activeTurret) {
     const { x, y } = boardPoint(event);
     const fired = game.fireTurretAt(x, y);
@@ -2962,6 +2974,12 @@ function render(now) {
   }
   for (const effect of game.brickSplits ?? []) drawBrickSplitSmoke(effect);
   for (const drop of game.weaponDrops) if (visible(drop, 100)) drawWeaponDrop(drop);
+  for (const drop of game.mittDrops) if (visible(drop, 100)) {
+    drawEquipmentDrop(drop, () => {
+      ctx.scale(.68, .68);
+      drawMitt(ctx, ITEMS[drop.type]);
+    });
+  }
   for (const pickup of game.pickups) if (visible(pickup, 160)) drawPickupPop(pickup);
   for (const enemy of visibleRobots) {
     const remaining = enemy.shockedUntil - game.elapsed;
@@ -3054,6 +3072,17 @@ function render(now) {
     if (game.chisel) {
       ctx.save(); ctx.translate(game.cat.x - 32, game.cat.y - 22 + Math.sin(game.elapsed * 3) * 3);
       ctx.rotate(-Math.PI / 4); ctx.scale(.45, .45); drawChisel(); ctx.restore();
+    }
+    if (game.equippedItem && ITEMS[game.equippedItem].mittThrows) {
+      const x = game.cat.x - 34, y = game.cat.y - 18 + Math.sin(game.elapsed * 3) * 3;
+      ctx.save(); ctx.translate(x, y);
+      ctx.rotate(-.3); ctx.scale(.68, .68);
+      drawMitt(ctx, ITEMS[game.equippedItem]);
+      ctx.restore();
+      if (game.mittBall) {
+        const ball = game.mittBall;
+        drawMittBall(ctx, ball, { x, y: y - ball.radius * .6 }, game.elapsed, drawContainerContent);
+      }
     }
     for (const effect of game.brickStamps ?? []) drawBrickStamp(effect, game);
     if (game.dittoStamp && !game.brickStamps.some(effect => effect.capturing)) {
@@ -3588,6 +3617,12 @@ function drawScramblerWave(camera, progress) {
 }
 
 function drawWeaponDrop(drop) {
+  drawEquipmentDrop(drop, () => {
+    drawWeapon(0, 0, drop.type, ...(drop.handleRemaining === undefined ? [] : [undefined, drop.handleRemaining]));
+  });
+}
+
+function drawEquipmentDrop(drop, draw) {
   const fall = drop.expired ? 0 : Math.min(1, drop.age / .4);
   const opacity = Math.max(0, drop.expired ? 1 - drop.age / .55 : 1 - Math.max(0, drop.age - .4) / .7);
   if (opacity <= 0) return;
@@ -3595,7 +3630,7 @@ function drawWeaponDrop(drop) {
   ctx.globalAlpha *= opacity;
   ctx.translate(drop.x + fall * 18, drop.y + fall * fall * 52);
   ctx.rotate(drop.angle + fall * 1.25);
-  drawWeapon(0, 0, drop.type, ...(drop.handleRemaining === undefined ? [] : [undefined, drop.handleRemaining]));
+  draw();
   ctx.restore();
 }
 
@@ -3992,6 +4027,9 @@ function drawGameItem(item) {
     ctx.fillStyle = '#fff8e6'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
     ctx.strokeStyle = '#442a1d'; ctx.lineWidth = 2; ctx.strokeText(String(required), 0, 28);
     ctx.fillText(String(required), 0, 28);
+  } else if (ITEMS[item.type]?.mittThrows) {
+    ctx.scale(.8, .8);
+    drawMitt(ctx, ITEMS[item.type]);
   } else if (ITEMS[item.type]?.brush) {
     drawPaintbrush(ctx, ITEMS[item.type]);
   } else if (ITEMS[item.type]?.catShield) {

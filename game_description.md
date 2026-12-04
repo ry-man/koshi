@@ -575,12 +575,18 @@ A Chisel (`chisel`) is a steel chisel with a wooden handle, angled like the
 carpenter's tool it is based on. It floats beside Koshi until he touches a
 merged brick, splitting that group into individual bricks with matching type
 and attributes. A puff of smoke appears along the new joints. Touching a
-single brick leaves the Chisel held. The Chisel, Ditto Stamp, and paintbrushes
+single brick leaves the Chisel held. The Chisel, Ditto Stamp, paintbrushes, and Mitt
 share one equipped-item slot; picking up a different one replaces the current
 one.
 Immediate-use power-ups stack without replacing it. Weapons have a separate
 single slot carried on Koshi's right, while equipped items are carried on his
 left. Chisels are available for custom-level placements and spawners only.
+The baseball Mitt catches one soccer ball at a time. A board click while Koshi
+touches a brick throws the ball toward the selected spot without steering Koshi
+or activating the brick. Blue mitts have three throws, green two, and red one;
+the color changes as throws are spent. A spent red mitt falls and fades like a
+dropped weapon. Replacing the mitt releases any held ball, and explosive fuses
+continue counting down while held.
 The Scrambler (`scrambler`) is a wacky, shaded purple egg with small, separate
 spiral eyes and a cracked seam. On pickup, every brick fades to black, its
 gameplay attributes are shuffled among the brick groups, then sparkles and smoke

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Game, LEVELS, SOCCER_FRICTION, OBJECTS, validateCustomLevel, brickRegions, goalTiles, levelObjective } = require('../src/game.js');
-const { spawnSymbol, spawnColor, drawSoccerBall, drawSoccerLightning, drawYarnUnravel } = require('../src/brick-visuals.js');
+const { spawnSymbol, spawnColor, drawSoccerBall, drawMittBall, drawSoccerLightning, drawYarnUnravel } = require('../src/brick-visuals.js');
 const { Tutorial, LESSONS } = require('../src/learning.js');
 
 const blank = () => ({ version: 1, id: 'Soccer test', duration: 60, goal: 1000, heartCost: null, brickSet: 1, events: [] });
@@ -35,6 +35,111 @@ function scoreAt(game, edge, team) {
   item.vx = nx * 400; item.vy = ny * 400;
   roll(game, .4);
 }
+
+test('a mitt catches a swept soccer ball, then throws from brick contact without steering', () => {
+  const game = arena();
+  game.collectItem({ type: 'chisel' });
+  game.collectItem({ type: 'mitt-blue' });
+  game.weapon = { type: 'wood', uses: 2, expires: Infinity };
+  const caught = game.createSoccerBall({ x: 230, y: 150 }, 'soccer-ball-container', 'battery');
+  caught.vx = -300;
+  game.soccerBalls.push(caught);
+  roll(game, .2);
+  assert.equal(game.mittBall, caught);
+  assert.equal(game.soccerBalls.length, 0);
+  assert.equal(game.glassBreaks.length, 0);
+  assert.equal(game.chisel, false);
+  assert.equal(game.throwMittBall(500, 300), false, 'midair clicks cannot throw');
+
+  const home = edgeBrick(game, 'left'), goal = edgeBrick(game, 'right');
+  goal.kind = 'goal';
+  game.cat.x = home.x + home.w + game.cat.radius;
+  game.cat.y = home.y + home.h / 2;
+  const target = { x: goal.x, y: goal.y + goal.h / 2 };
+  const catBefore = { ...game.cat };
+  assert.equal(game.throwMittBall(target.x, target.y), true);
+  assert.deepEqual(game.cat, catBefore);
+  assert.equal(game.moves, 0);
+  assert.equal(goal.readyAt, 0);
+  assert.equal(game.weapon.uses, 2);
+  assert.equal(caught.containsItem, 'battery');
+  assert.equal(game.equippedItem, 'mitt-green');
+  roll(game, 2);
+  assert.equal(game.goals, 1, 'the thrown ball can score using normal physics');
+  assert.equal(game.mittBall, null, 'the ball does not immediately recatch at launch');
+});
+
+test('mitt colors count down only on throws and the spent red mitt falls and expires', () => {
+  const game = arena();
+  const home = edgeBrick(game, 'top');
+  game.cat.x = home.x + home.w / 2;
+  game.cat.y = home.y + home.h + game.cat.radius;
+  game.collectItem({ type: 'mitt-blue' });
+  for (const next of ['mitt-green', 'mitt-red', null]) {
+    const caught = ball(game, game.cat.x, game.cat.y + 30);
+    roll(game, .01);
+    assert.equal(game.mittBall, caught, 'an overlapping stationary ball is caught');
+    assert.equal(game.throwMittBall(game.cat.x, game.cat.y), false, 'a zero-length aim does not spend the throw');
+    assert.equal(game.throwMittBall(game.cat.x + 100, game.cat.y + 200), true);
+    assert.equal(game.equippedItem, next);
+    assert.ok(Math.abs(caught.vy / caught.vx - 2) < 1e-9);
+    game.soccerBalls.length = 0;
+  }
+  assert.deepEqual(game.mittDrops.map(drop => drop.type), ['mitt-red']);
+  game.update(.5);
+  assert.equal(game.mittDrops.length, 1);
+  game.update(.7);
+  assert.equal(game.mittDrops.length, 0);
+});
+
+test('caught normal and jumbo balls ease from contact to the mitt at full size in under a second', () => {
+  for (const type of ['soccer-ball', 'soccer-ball-jumbo']) {
+    const game = arena();
+    game.collectItem({ type: 'mitt-red' });
+    const caught = game.createSoccerBall({ x: game.cat.x + 25, y: game.cat.y }, type);
+    game.soccerBalls.push(caught);
+    game.update(.01);
+    assert.equal(game.mittBall, caught);
+    const pocket = { x: 100, y: 120 };
+    const samples = [];
+    for (const age of [0, .04, .16, .95]) {
+      const positions = [], radii = [];
+      const ctx = new Proxy({
+        createRadialGradient: () => ({ addColorStop() {} }),
+        translate: (x, y) => positions.push([x, y]),
+        arc: (x, y, radius) => radii.push(radius),
+        scale: () => assert.fail('the held ball should not be scaled'),
+      }, { get: (target, key) => target[key] ?? (() => {}) });
+      drawMittBall(ctx, caught, pocket, caught.mittCaughtAt + age);
+      assert.deepEqual(radii, [OBJECTS[type].radius]);
+      samples.push(positions[0]);
+    }
+    assert.deepEqual(samples[0], [caught.x, caught.y]);
+    assert.deepEqual(samples.at(-1), [pocket.x, pocket.y]);
+    const speeds = [(samples[0][0] - samples[1][0]) / .04, (samples[1][0] - samples[2][0]) / .12];
+    assert.ok(speeds[0] > 0 && speeds[1] > speeds[0], 'the ball accelerates smoothly from the contact position');
+  }
+});
+
+test('a full mitt preserves a live fuse and releases its ball when replaced', () => {
+  const game = arena();
+  game.collectItem({ type: 'mitt-green' });
+  const explosive = game.createSoccerBall({ x: game.cat.x + 25, y: game.cat.y }, 'soccer-ball-red');
+  game.soccerBalls.push(explosive);
+  game.update(.25);
+  const spare = ball(game, game.cat.x - 25, game.cat.y);
+  game.update(.25);
+  assert.equal(game.mittBall, explosive);
+  assert.deepEqual(game.soccerBalls, [spare]);
+  assert.ok(Math.abs(explosive.fuse - 4.5) < 1e-9);
+  game.collectItem({ type: 'smiley-cookie' });
+  assert.equal(game.mittBall, explosive);
+  game.collectItem({ type: 'paint-wide-red' });
+  assert.equal(game.mittBall, null);
+  assert.equal(game.equippedItem, 'paint-wide-red');
+  assert.ok(game.soccerBalls.includes(explosive));
+  assert.equal(explosive.vx, 0);
+});
 
 test('Container Balls spawn with their contents and use ordinary jumbo kick physics when unarmed', () => {
   const type = 'soccer-ball-container';

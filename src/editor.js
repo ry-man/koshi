@@ -513,6 +513,7 @@ function syncPalettes() {
     ['Cat Shield', 'cat-shield-red', 'cat-shield-green', 'cat-shield-blue'],
     ['Surf Board', 'surf-board-red', 'surf-board-green', 'surf-board-blue'],
     ['Ice Skate', 'ice-skate-red', 'ice-skate-green', 'ice-skate-blue'],
+    ['Mitt', 'mitt-red', 'mitt-green', 'mitt-blue'],
     ['Boom Time', 'boom-time-red', 'boom-time-green', 'boom-time-blue'],
     ...['pencil', 'wide', 'roller'].map(brush => [
       { pencil: 'Thin Paintbrush', wide: 'Wide Paintbrush', roller: 'Paint Roller' }[brush],

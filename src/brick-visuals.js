@@ -40,6 +40,10 @@ const ROBO_STAR_OUTLINE = [
   ['Q', -32, -9, -24, -11], ['C', -11, -11, -9, -14, -4, -23],
 ];
 const ROBO_STAR_PATH_METHODS = { M: 'moveTo', Q: 'quadraticCurveTo', C: 'bezierCurveTo', L: 'lineTo' };
+const MITT_OUTLINE = 'M-27 -5 C-28 -13 -21 -16 -18 -9 C-15 -2 -15 4 -9 3 C-4 2 -10 -14 -8 -20 C-7 -26 -2 -29 3 -25 Q6 -24 7 -21 C11 -27 19 -23 19 -17 C23 -21 29 -15 28 -10 C36 -11 31 1 29 8 C26 22 17 28 5 28 C-10 28 -24 13 -27 -5 Z';
+const MITT_WEB = 'M-27 -6 Q-25 -19 -5 -25 L-3 5 L-19 8 Z M-21 -10 L-17 -14 L-15 -9 L-19 -6 Z M-15 -16 L-10 -20 L-9 -13 L-13 -12 Z M-16 -3 L-12 -6 L-9 0 L-13 3 Z';
+const MITT_SEAMS = 'M7 -21 Q9 -13 8 1 M19 -17 Q20 -10 18 2 M28 -10 Q28 -5 25 4 M-10 10 Q-6 18 2 17 T15 19';
+const MITT_LACES = 'M5 -20 L10 -15 M10 -20 L5 -15 M17 -16 L22 -11 M22 -16 L17 -11 M26 -10 L30 -6 M30 -10 L25 -6 M-23 0 l1 3 M-20 7 l2 3 M-16 13 l2 2 M-9 22 l-1 3 M-4 25 l-1 3 M2 27 v3 M8 26 l1 3 M14 25 l2 3 M20 22 l2 2 M24 16 l2 -2 M27 10 l1 -3';
 const SYMBOLS = {
   'robo-star': `${ROBO_STAR_OUTLINE.map(segment => segment.join(' ')).join(' ')} Z M0 -26 L-1 -33 M3 -36 A4 4 0 1 1 -5 -36 A4 4 0 1 1 3 -36 M-7 -9 A4 6 0 1 1 -7 3 A4 6 0 1 1 -7 -9 M7 -8 A4 6 0 1 1 7 4 A4 6 0 1 1 7 -8 M-5 7 Q0 16 6 7 Z`,
   'item-case': 'M-25 -25 H25 V25 H-25 Z M-19 -13 L-10 -22 M-19 -3 L0 -22 M-7 0 L0 -7 L7 0 L0 7 Z',
@@ -116,6 +120,7 @@ const SYMBOLS = {
   'ice-skate': 'M-21 -23 H9 V1 Q11 7 23 7 Q31 7 29 18 H-21 Z M-24 19 H28 M-16 20 V26 M18 20 V26 M-26 26 H27 Q32 26 33 21 M-4 -14 H10 M-4 -6 H10 M-4 2 H11',
   'ditto-stamp': 'M-20 16 H20 V23 H-20 Z M-20 3 H20 Q22 3 22 5 V14 Q22 16 20 16 H-20 Q-22 16 -22 14 V5 Q-22 3 -20 3 Z M-5 -8 C-18 -12 -15 -28 0 -28 C15 -28 18 -12 5 -8 L8 3 Q0 6 -8 3 Z M-18 9 C-7 5 3 13 18 8 M-15 13 C-6 10 5 15 14 12',
   chisel: 'M-25 -18 L-12 -32 L5 -16 L-3 -8 L-17 -22 L-22 -13 Z M-13 -13 L-5 -21 L12 -4 L4 4 Z M3 2 L11 -6 L18 1 L11 8 Z M11 8 L18 1 L32 15 Q36 19 31 24 L26 29 Q22 33 18 28 Z M7 4 L14 -3 M15 12 L22 5 M20 23 L27 16',
+  mitt: `${MITT_WEB} ${MITT_OUTLINE} ${MITT_SEAMS} ${MITT_LACES}`,
   'paint-pencil': 'M-3 23 H3 L4 -9 H-4 Z M-4 -9 H4 V-15 H-4 Z M-4 -15 Q0 -20 0 -25 Q5 -21 4 -15 Z',
   'paint-wide': 'M-4 23 H4 V0 H-4 Z M-14 0 H14 V-8 H-14 Z M-14 -8 V-25 L14 -15 V-8 Z M-14 -20 L14 -10 M-9 -17 V-9 M-3 -15 V-9 M3 -13 V-9 M9 -11 V-9 M-14 -25 Q-19 -21 -17 -17 Q-14 -15 -12 -20',
   'paint-roller': 'M-18 -20 H18 V-7 H-18 Z M18 -14 H22 V0 H0 V8 M-4 8 H4 V25 H-4 Z M-10 -7 Q-14 2 -10 4 Q-6 2 -10 -7 M10 -7 Q6 3 10 5 Q14 3 10 -7',
@@ -128,6 +133,7 @@ function spawnSymbol(spawn) {
     : spawn.kind === 'object' && OBJECTS[spawn.type]?.soccer && !OBJECTS[spawn.type].holdsItem ? 'soccer-ball'
     : spawn.kind === 'item' && BOOM_TIME_TYPES.has(spawn.type) ? 'boom-time'
       : spawn.kind === 'item' && ITEMS[spawn.type]?.seconds ? 'stopwatch'
+        : spawn.kind === 'item' && ITEMS[spawn.type]?.mittThrows ? 'mitt'
         : spawn.kind === 'item' && ITEMS[spawn.type]?.brush ? `paint-${ITEMS[spawn.type].brush}`
           : spawn.kind === 'item' && ITEMS[spawn.type]?.catShield ? 'cat-shield'
             : spawn.kind === 'item' && ITEMS[spawn.type]?.surfSeconds ? 'surf-board'
@@ -244,6 +250,31 @@ function drawRoboRam(ctx, enemy = {}, deathProgress = null, damageColor = null) 
     for (const x of [-4, 0, 4]) stroke([[x, 17], [x, 19]], '#716327', .7);
   }
   ctx.restore(); ctx.restore(); ctx.restore();
+}
+
+function drawMitt(ctx, { color, mittOutline, mittWeb }) {
+  const outline = new Path2D(MITT_OUTLINE);
+  ctx.save();
+  ctx.fillStyle = mittWeb;
+  ctx.fill(new Path2D(MITT_WEB), 'evenodd');
+  ctx.fillStyle = color;
+  ctx.strokeStyle = mittOutline; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.fill(outline); ctx.stroke(outline);
+  ctx.strokeStyle = mittWeb; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  ctx.stroke(new Path2D(MITT_SEAMS));
+  ctx.lineWidth = 2.7;
+  ctx.stroke(new Path2D(MITT_LACES));
+  ctx.restore();
+}
+
+function drawMittBall(ctx, ball, pocket, time, drawContent) {
+  const progress = Math.max(0, Math.min(1, (time - ball.mittCaughtAt) / .32));
+  const eased = progress * progress * (3 - 2 * progress);
+  drawSoccerBall(ctx, { ...ball,
+    x: ball.x + (pocket.x - ball.x) * eased,
+    y: ball.y + (pocket.y - ball.y) * eased,
+    yarnTrail: null,
+  }, drawContent, time);
 }
 
 function drawPaintbrush(ctx, item) {
@@ -2039,7 +2070,7 @@ function drawRoboStar(ctx, enemy = {}, damageColor = null, deathProgress = null)
   ctx.restore();
 }
 
-const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawSoccerLightning, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath, drawRoboStar };
+const api = { FLAME, FENCE, TERRAIN_COLORS, terrainPathData, drawCatTrack, drawTerrain, drawSurfBoard, drawIceSkate, drawWaterSplash, drawBarrier, drawCatCircle, drawGoal, drawSoccerBall, drawSoccerLightning, drawYarnUnravel, drawItemCase, drawGlassBreak, drawBumper, drawFlameHazard, drawObstruction, drawObstructionDestruction, drawMitt, drawMittBall, drawPaintbrush, drawPaintSplash, traceSawBlade, spawnSymbol, spawnColor, specialLabel, brickInfoBounds, decorateBrick, updateBrick, exposePortalCloud, exposeBrickInfo, drawBoost, drawRoboRam, drawRoboCatLady, drawRoboCatLadyDeath, drawRoboStar };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else globalThis.KoshiBrickVisuals = api;
 })();
