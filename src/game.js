@@ -28,6 +28,11 @@ const OCTOPUS_TIMINGS = Object.freeze({ rise: .45, aim: 1, pause: 2, dive: .45 }
 const TRASH_BIN_SPEED = 75;
 const OBSTRUCTION_RADIUS = 48;
 const OBSTRUCTION_PATTERNS = ['solid', 'polka-dots', 'stripes', 'checkered'];
+const OBSTRUCTION_SCORE_TRIGGERS = {
+  food: { score: 'score', icon: '🍗' },
+  enemy: { score: 'enemies', icon: '👾' },
+  soccer: { score: 'goals', icon: '⚽' },
+};
 const OBSTRUCTION_PRESETS = {
   circle: { small: [48, 48], medium: [96, 96], large: [192, 192], huge: [384, 384] },
   diamond: { small: [48, 48], medium: [96, 96], large: [192, 192], huge: [384, 384] },
@@ -379,6 +384,9 @@ const INFO_GRAPHICS = {
   ...Object.fromEntries(Object.entries(OBJECTS).map(([id, value]) => [`object:${id}`, value.name])),
   'object:obstruction-circle:destructible': 'Destructible Obstruction',
   'object:obstruction-circle:keydoor': 'Keydoor Obstruction',
+  'object:obstruction-circle:food': 'Trigger Obstruction (Food Points)',
+  'object:obstruction-circle:enemy': 'Trigger Obstruction (Enemy Points)',
+  'object:obstruction-circle:soccer': 'Trigger Obstruction (Soccer Goals)',
   ...Object.fromEntries(Object.entries(WEAPONS).map(([id, value]) => [`weapon:${id}`, value.name])),
   ...Object.fromEntries(Object.entries(CHARACTERS).filter(([id]) => !['koshi', 'tom'].includes(id) && !isBossType(id))
     .map(([id, name]) => [`enemy:${id}`, name])),
@@ -2453,6 +2461,18 @@ function validateCustomLevel(value, { allowUnpairedPortals = false, allowIncompl
       result[field] = item[field];
     }
     if (obstruction && item.keydoor && item.destructible) fail(`${name}: an obstruction cannot be both destructible and a keydoor.`);
+    if (item.scoreTrigger !== undefined) {
+      if (!obstruction) fail(`${name}: scoreTrigger is only supported for obstructions.`);
+      if (item.keydoor || item.destructible) fail(`${name}: a Trigger Obstruction cannot be a keydoor or destructible.`);
+      const { type, amount } = item.scoreTrigger ?? {};
+      if (typeof type !== 'string' || !Object.hasOwn(OBSTRUCTION_SCORE_TRIGGERS, type)) {
+        fail(`${name}: a Trigger Obstruction requires a food, enemy, or soccer trigger.`);
+      }
+      if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+        fail(`${name}: a Trigger Obstruction target must be a whole number from 1 to 100000.`);
+      }
+      result.scoreTrigger = { type, amount };
+    }
     if (!obstruction && item.keysRequired !== undefined && !(item.kind === 'item' && item.type === 'treasure-chest')) {
       fail(`${name}: keysRequired is only supported for treasure chests and keydoor obstructions.`);
     }
@@ -5932,7 +5952,8 @@ class Game {
       color: appearance.color ?? OBJECTS[appearance.type].color,
       pattern: appearance.pattern ?? 'solid', patternColor: appearance.patternColor ?? '#dbe6ed',
       rotation: appearance.rotation ?? 0, destructible: appearance.destructible ?? false, spiked: appearance.spiked ?? false,
-      keydoor: appearance.keydoor ?? false, keysRequired: appearance.keysRequired ?? 1 };
+      keydoor: appearance.keydoor ?? false, keysRequired: appearance.keysRequired ?? 1,
+      ...(appearance.scoreTrigger ? { scoreTrigger: appearance.scoreTrigger } : {}) };
   }
 
   keydoorContacts(cat, startX, startY, obstructions = this.obstructions, movingTracks = false) {
@@ -5951,11 +5972,32 @@ class Game {
     return contacts;
   }
 
+  animateObstructionOpening(obstruction) {
+    this.obstructionDestructions.push({ ...obstruction, opening: true, age: 0, duration: .8 });
+  }
+
+  scoreTriggerMet(trigger) {
+    return trigger && this[OBSTRUCTION_SCORE_TRIGGERS[trigger.type].score] >= trigger.amount;
+  }
+
+  openTriggeredObstructions(type) {
+    const meetsTarget = obstruction => obstruction.scoreTrigger?.type === type
+      && this.scoreTriggerMet(obstruction.scoreTrigger);
+    if (!this.obstructions.some(meetsTarget)) return;
+    this.obstructions = this.obstructions.filter(obstruction => {
+      if (meetsTarget(obstruction)) {
+        this.animateObstructionOpening(obstruction);
+        return false;
+      }
+      return true;
+    });
+  }
+
   openKeydoor(obstruction) {
     if (!obstruction.keydoor || this.keys < obstruction.keysRequired) return false;
     this.keys -= obstruction.keysRequired;
     this.obstructions = this.obstructions.filter(candidate => candidate !== obstruction);
-    this.obstructionDestructions.push({ ...obstruction, opening: true, age: 0, duration: .8 });
+    this.animateObstructionOpening(obstruction);
     this.cat.vx = 0; this.cat.vy = 0;
     this.target = null; this.pendingMove = null; this.conveyorRide = null;
     this.iceSteer = null; this.boosted = false;
@@ -5994,6 +6036,13 @@ class Game {
   }
 
   clearAppearingObstruction(obstruction) {
+    if (this.scoreTriggerMet(obstruction.scoreTrigger)) {
+      if (this.obstructions.includes(obstruction)) {
+        this.obstructions = this.obstructions.filter(candidate => candidate !== obstruction);
+        this.animateObstructionOpening(obstruction);
+      }
+      return;
+    }
     const overlaps = (actor, radius = actor.radius ?? 14) =>
       (OBJECTS[obstruction.type].bumper
         ? Math.hypot(actor.x - obstruction.x, actor.y - obstruction.y) - obstruction.radius
@@ -6336,6 +6385,7 @@ class Game {
         remaining -= spent;
         if (goal) {
           this.goals += 1 + (this.roguelike?.goalBonus ?? 0);
+          this.openTriggeredObstructions('soccer');
           const team = this.bricks[obstacle.id].goalTeam;
           if (team) teamScorings.push({ team, time: activeTime - remaining });
           this.goalEffects.push({ x: ball.x, y: ball.y, age: 0, duration: .65 });
@@ -7296,6 +7346,7 @@ class Game {
     }
     if (awardPoints) {
       this.enemies += enemy.defeatPoints ?? 1;
+      this.openTriggeredObstructions('enemy');
       this.catBlockProgress.defeated[enemy.type] = (this.catBlockProgress.defeated[enemy.type] ?? 0) + 1;
     }
     for (const type of carriedItemTypes(enemy)) {
@@ -10893,6 +10944,7 @@ class Game {
       if (distanceToSegment(item.x, item.y, cat.x, cat.y, endX, endY) > cat.radius + 12) return true;
       const value = FOODS[item.type].value;
       this.score += value;
+      this.openTriggeredObstructions('food');
       this.recordPickup(item, 'food', value);
       return false;
     });
@@ -11133,6 +11185,7 @@ api.ROPE_DARTS = ROPE_DARTS;
 api.hazardEnabled = hazardEnabled;
 Object.assign(api, { catTrackPath, catTrackPoint, catTrackProjection, validateCatTracks, terrainContains, validateTerrainRegions });
 Object.assign(api, { YARN_TRAIL_LENGTH });
+api.OBSTRUCTION_SCORE_TRIGGERS = OBSTRUCTION_SCORE_TRIGGERS;
 api.isBossType = isBossType;
 api.isOctopusType = isOctopusType;
 if (typeof module !== 'undefined' && module.exports) {

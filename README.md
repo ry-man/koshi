@@ -2137,6 +2137,14 @@ The lock and TNT sign stay upright on both desktop and phone, regardless of
 the obstruction's rotation.
 Keydoors can also be spiked, but cannot be destructible. Both placed
 and brick-spawned obstructions support these settings in the editor.
+**Trigger Obstructions** instead open automatically when the matching HUD
+counter reaches the target, without needing contact or spending points. They
+use the same shrinking star animation as keydoors and display the food, enemy,
+or soccer goal emoji above the target. For placed or brick-spawned obstructions,
+set `scoreTrigger: { "type": "food", "amount": 10 }` (type `food`, `enemy`,
+or `soccer`; whole-number target 1–100000). A Trigger Obstruction can be spiked,
+but cannot also be a keydoor or destructible. If it spawns after the target is
+already met, it opens immediately.
 These options are available for custom levels. In the campaign, Levels 3-5,
 3-10 and 3-11 introduce fixed, destructible and appearing obstructions.
 They block Koshi and every enemy, including perimeter robots and every snake

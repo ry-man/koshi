@@ -2,7 +2,7 @@
 'use strict';
 const engine = typeof module !== 'undefined' && module.exports ? require('./game.js') : globalThis.KoshiGame;
 const { PORTALS, FOODS, ITEMS, OBJECTS, WEAPONS, CHARACTERS, HAZARDS, hazardEnabled, obstructionGeometry, obstructionSpikes, obstructionVertices, brickShape, brickPerimeter, brickRegions, brickEnabled, goalTiles } = engine;
-const { YARN_TRAIL_LENGTH } = engine;
+const { YARN_TRAIL_LENGTH, OBSTRUCTION_SCORE_TRIGGERS } = engine;
 const goalKoshiImage = typeof Image === 'undefined' ? null : new Image();
 if (goalKoshiImage) goalKoshiImage.src = './icons/koshi.svg';
 const HAZARD_FLAME = 'M-24 18 Q-12 12 -20 -2 L-10 -18 Q-13 -2 -4 -8 L3 -17 Q12 -4 9 2 Q18 -10 24 -20 Q16 3 24 18 Z';
@@ -1560,6 +1560,16 @@ function drawObstruction(ctx, obstruction) {
     ctx.fillStyle = '#25303b'; ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(obstruction.keysRequired ?? 1), 0, 7, 26);
+    ctx.restore();
+  } else if (obstruction.scoreTrigger) {
+    const { type, amount } = obstruction.scoreTrigger;
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '20px "Segoe UI Emoji", sans-serif';
+    ctx.fillText(OBSTRUCTION_SCORE_TRIGGERS[type].icon, 0, -9);
+    ctx.fillStyle = '#25303b'; ctx.fillRect(-18, 2, 36, 17);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(String(amount), 0, 11, 32);
     ctx.restore();
   }
   ctx.restore();

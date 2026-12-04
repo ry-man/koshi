@@ -213,6 +213,64 @@ test('keydoor settings round-trip on placements and spawners and reject invalid 
   }
 });
 
+test('Trigger Obstructions round-trip and reject invalid targets and conflicting modes', () => {
+  const levelWith = attributes => ({ ...blank(), events: [placement('circle', attributes)] });
+  const spawnerWith = attributes => ({ ...blank(), brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal',
+    spawner: { kind: 'object', type: 'obstruction-circle', ...attributes } }] });
+  for (const type of ['food', 'enemy', 'soccer']) {
+    const attributes = { scoreTrigger: { type, amount: 10 }, spiked: true };
+    for (const level of [levelWith(attributes), spawnerWith(attributes)]) assert.deepEqual(validateCustomLevel(level), level);
+  }
+  const scoreTrigger = { type: 'food', amount: 2 };
+  for (const attributes of [{ scoreTrigger, keydoor: true }, { scoreTrigger, destructible: true },
+    { scoreTrigger: [scoreTrigger, { type: 'enemy', amount: 2 }] }, { scoreTrigger: { ...scoreTrigger, type: 'keys' } },
+    ...[0, 100001, 1.5, '2'].map(amount => ({ scoreTrigger: { ...scoreTrigger, amount } }))]) {
+    assert.throws(() => validateCustomLevel(levelWith(attributes)), /Trigger Obstruction/);
+    assert.throws(() => validateCustomLevel(spawnerWith(attributes)), /Trigger Obstruction/);
+  }
+});
+
+test('food and enemy triggers open independently without touching them, including after a delayed spawn', () => {
+  const events = [
+    placement('circle', { scoreTrigger: { type: 'food', amount: 2 } }),
+    placement('circle', { x: .7, scoreTrigger: { type: 'enemy', amount: 3 } }),
+  ];
+  const game = arena({ ...blank(), events, brickTypes: [{ edge: 'top', start: 0, end: .1, kind: 'normal',
+    spawner: { ...placement('circle', { x: .8, scoreTrigger: { type: 'food', amount: 2 } }) } }] });
+  game.update(.01);
+  const [foodDoor, enemyDoor] = game.obstructions;
+  game.spawnFromBrick(game.bricks.find(brick => brick.spawner));
+  const collect = () => {
+    game.food.push({ x: game.cat.x, y: game.cat.y, type: 'S', expires: 10 });
+    game.update(.01);
+  };
+  collect();
+  assert.ok(game.obstructions.includes(foodDoor));
+  collect();
+  assert.deepEqual(game.obstructions, [enemyDoor]);
+  assert.equal(game.score, 2);
+  assert.deepEqual(game.obstructionDestructions.map(({ opening, duration }) => [opening, duration]), [[true, .8]]);
+  game.defeatEnemy({ type: 'mouse', defeatPoints: 3 }, false);
+  assert.ok(game.obstructions.includes(enemyDoor));
+  game.defeatEnemy({ type: 'mouse', defeatPoints: 3 });
+  assert.equal(game.enemies, 3);
+  assert.equal(game.obstructions.length, 0);
+  game.update(2);
+  assert.equal(game.obstructions.length, 0);
+  assert.deepEqual(game.obstructionDestructions.map(effect => effect.scoreTrigger.type), ['food']);
+});
+
+test('Trigger Obstructions draw the matching HUD emoji above a centered target', () => {
+  for (const [type, icon] of [['food', '🍗'], ['enemy', '👾'], ['soccer', '⚽']]) {
+    const text = [];
+    const ctx = new Proxy({ fillText: (...args) => text.push(args), createLinearGradient: () => ({ addColorStop() {} }) },
+      { get: (target, key) => target[key] ?? (() => {}) });
+    drawObstruction(ctx, { ...placement('diamond', { rotation: 40, scoreTrigger: { type, amount: 100000 } }), x: 80, y: 80 });
+    assert.deepEqual(text.map(([label, x]) => [label, x]), [[icon, 0], ['100000', 0]]);
+    assert.ok(text[0][2] < text[1][2]);
+  }
+});
+
 test('keydoors open only on Koshi contact with enough keys, consuming keys once and removing collision', () => {
   for (const shape of shapes) {
     const game = arena();
@@ -1355,6 +1413,35 @@ test('editor edits keydoor counts and mutually exclusive attributes for placemen
   context.saveBrick({ target: { id: 'brick-spawn-destructible' } });
   assert.equal(context.level.brickTypes[0].spawner.keydoor, false);
   assert.ok(!Object.hasOwn(context.level.brickTypes[0].spawner, 'keysRequired'));
+
+  context.previewGame = new Game(() => .5, { customLevel: context.level, editorPreview: true });
+  $('#brick-spawn-score-trigger').value = 'soccer'; $('#brick-spawn-score-target').value = '2';
+  context.saveBrick({ target: { id: 'brick-spawn-score-trigger' } });
+  assert.deepEqual(context.level.brickTypes[0].spawner.scoreTrigger, { type: 'soccer', amount: 2 });
+  assert.equal(context.level.brickTypes[0].spawner.destructible, false);
+});
+
+test('editor batch target edits preserve each Trigger Obstruction type and leave keydoors alone', () => {
+  const { $, context } = editorFixture();
+  context.level.events = [
+    placement('circle', { scoreTrigger: { type: 'food', amount: 2 } }),
+    placement('diamond', { scoreTrigger: { type: 'enemy', amount: 3 } }),
+    placement('oval', { keydoor: true, keysRequired: 3 }),
+  ];
+  context.selectedEvents = new Set([0, 1, 2]);
+  context.populateObstructionFields('event', context.level.events);
+  assert.equal($('#event-score-trigger').value, '');
+  assert.equal($('#event-score-target').placeholder, 'Mixed');
+  $('#event-score-target').value = '5'; context.touched.add('#event-score-target');
+  context.applyToSelected();
+  assert.deepEqual(context.level.events.map(event => event.scoreTrigger), [
+    { type: 'food', amount: 5 }, { type: 'enemy', amount: 5 }, undefined,
+  ]);
+  assert.equal(context.level.events[2].keysRequired, 3);
+  $('#event-score-trigger').value = 'soccer';
+  context.touched.clear(); context.touched.add('#event-score-trigger');
+  context.applyToSelected();
+  assert.ok(context.level.events.every(event => event.scoreTrigger.type === 'soccer' && !event.keydoor && event.keysRequired === undefined));
 });
 
 test('obstruction shapes retain fixed defaults after custom edits in either inspector', () => {

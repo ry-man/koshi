@@ -279,11 +279,12 @@ function picture(value, control) {
     canvas.width = 64; canvas.height = 64; canvas.setAttribute('aria-hidden', 'true');
     drawCatCircle(canvas.getContext('2d'), { x: 32, y: 32, radius: OBJECTS[item.type].radius });
     image.append(canvas);
-  } else if (item?.kind === 'object' && OBJECTS[item.type]?.obstruction && ['destructible', 'keydoor'].includes(value.split(':')[2])) {
+  } else if (item?.kind === 'object' && OBJECTS[item.type]?.obstruction && ['destructible', 'keydoor', 'food', 'enemy', 'soccer'].includes(value.split(':')[2])) {
     const canvas = document.createElement('canvas'), variant = value.split(':')[2];
     canvas.width = 120; canvas.height = 120; canvas.setAttribute('aria-hidden', 'true');
     drawObstruction(canvas.getContext('2d'), { x: 60, y: 60, type: item.type,
-      destructible: variant === 'destructible', keydoor: variant === 'keydoor' });
+      destructible: variant === 'destructible', keydoor: variant === 'keydoor',
+      ...(['food', 'enemy', 'soccer'].includes(variant) ? { scoreTrigger: { type: variant, amount: 1 } } : {}) });
     image.append(canvas);
   } else if (control === 'info-slime' || control === 'info-steering') {
     const brick = { x: 0, y: 0, w: 88, h: 52,
@@ -790,7 +791,55 @@ function populateObstructionFields(prefix, items) {
   $(`#${prefix}-keydoor-keys`).value = keys === MIXED || keys === undefined ? '' : keys;
   $(`#${prefix}-keydoor-keys`).placeholder = keys === MIXED ? 'Mixed' : '1';
   $(`#${prefix}-keydoor-keys-label`).hidden = !items.some(item => item.keydoor);
+  const trigger = $(`#${prefix}-score-trigger`);
+  const type = common(items.map(item => item.scoreTrigger?.type ?? 'none'));
+  trigger.querySelector('option[value=""]')?.remove();
+  if (type === MIXED) mixedOption(trigger);
+  else trigger.value = type;
+  const targets = items.flatMap(item => item.scoreTrigger ? [item.scoreTrigger.amount] : []);
+  const target = $(`#${prefix}-score-target`), amount = common(targets);
+  target.value = amount === MIXED ? '' : amount ?? 1;
+  target.placeholder = amount === MIXED ? 'Mixed' : '1';
+  showObstructionScoreTarget(prefix, targets.length > 0);
   syncObstructionSize(prefix, items[0]);
+}
+
+function showObstructionScoreTarget(prefix, visible) {
+  $(`#${prefix}-score-target-label`).hidden = !visible;
+  $(`#${prefix}-score-target`).disabled = !visible;
+}
+
+function updateObstructionModes(item, prefix, changed) {
+  if (changed('spiked')) item.spiked = $(`#${prefix}-spiked`).checked;
+  if (changed('keydoor')) {
+    item.keydoor = $(`#${prefix}-keydoor`).checked;
+    if (item.keydoor) {
+      item.destructible = false;
+      item.keysRequired ??= Number($(`#${prefix}-keydoor-keys`).value || 1);
+      delete item.scoreTrigger;
+    } else delete item.keysRequired;
+  }
+  if (changed('destructible')) {
+    item.destructible = $(`#${prefix}-destructible`).checked;
+    if (item.destructible) {
+      item.keydoor = false;
+      delete item.keysRequired;
+      delete item.scoreTrigger;
+    }
+  }
+  if (changed('keydoor-keys') && item.keydoor) item.keysRequired = Number($(`#${prefix}-keydoor-keys`).value);
+  const type = $(`#${prefix}-score-trigger`).value;
+  const amount = $(`#${prefix}-score-target`).value;
+  if (changed('score-trigger') && type !== MIXED) {
+    if (type === 'none') delete item.scoreTrigger;
+    else {
+      item.keydoor = false;
+      item.destructible = false;
+      delete item.keysRequired;
+      item.scoreTrigger = { type, amount: Number(amount || item.scoreTrigger?.amount || 1) };
+    }
+  }
+  if (changed('score-target') && item.scoreTrigger) item.scoreTrigger = { ...item.scoreTrigger, amount: Number(amount) };
 }
 
 function obstructionRotation(value) {
@@ -815,6 +864,8 @@ function readObstructionFields(prefix) {
     if ($(`#${prefix}-${field}`).checked) fields[field] = true;
   }
   if (fields.keydoor) fields.keysRequired = Number($(`#${prefix}-keydoor-keys`).value || 1);
+  const triggerType = $(`#${prefix}-score-trigger`).value;
+  if (triggerType && triggerType !== 'none') fields.scoreTrigger = { type: triggerType, amount: Number($(`#${prefix}-score-target`).value || 1) };
   return fields;
 }
 
@@ -1926,9 +1977,9 @@ function renderBoard() {
       const angle = (appearance.rotation ?? 0) * Math.PI / 180;
       const padding = event.spiked ? 32 : 4;
       const frameWidth = Math.max(Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height + padding,
-        event.destructible || event.keydoor ? 40 : 0);
+        event.destructible || event.keydoor || event.scoreTrigger ? 40 : 0);
       const frameHeight = Math.max(Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height + padding,
-        event.keydoor ? 40 : event.destructible ? 30 : 0);
+        event.scoreTrigger ? 42 : event.keydoor ? 40 : event.destructible ? 30 : 0);
       marker.classList.add('obstruction-marker');
       marker.style.width = `${frameWidth / previewGame.width * 100}%`;
       marker.style.height = `${frameHeight / previewGame.height * 100}%`;
@@ -1955,9 +2006,10 @@ function renderBoard() {
         hit.setAttribute('stroke', 'transparent'); hit.setAttribute('stroke-width', '2.5');
         group.append(hit);
       }
-      if (appearance.destructible || appearance.keydoor) {
+      if (appearance.destructible || appearance.keydoor || appearance.scoreTrigger) {
         const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        const top = appearance.keydoor ? -18 : -13, bottom = appearance.keydoor ? 18 : 13;
+        const top = appearance.scoreTrigger ? -19 : appearance.keydoor ? -18 : -13;
+        const bottom = appearance.scoreTrigger ? 19 : appearance.keydoor ? 18 : 13;
         const halfWidth = appearance.keydoor ? 16 : 18;
         hit.setAttribute('d', path([[-halfWidth, top], [halfWidth, top], [halfWidth, bottom], [-halfWidth, bottom]]));
         hit.setAttribute('transform', `rotate(${-(appearance.rotation ?? 0)})`);
@@ -3734,19 +3786,7 @@ function saveBrick(event) {
           if (rotation) entry.spawner.rotation = rotation;
           else delete entry.spawner.rotation;
         }
-        for (const field of ['destructible', 'spiked', 'keydoor']) {
-          if (id === `brick-spawn-${field}`) {
-            entry.spawner[field] = $(`#${id}`).checked;
-            if (field === 'keydoor') {
-              if (entry.spawner.keydoor) { entry.spawner.destructible = false; entry.spawner.keysRequired = Number($('#brick-spawn-keydoor-keys').value || 1); }
-              else delete entry.spawner.keysRequired;
-            }
-            if (field === 'destructible' && entry.spawner.destructible) {
-              entry.spawner.keydoor = false; delete entry.spawner.keysRequired;
-            }
-          }
-        }
-        if (id === 'brick-spawn-keydoor-keys' && entry.spawner.keydoor) entry.spawner.keysRequired = number('#brick-spawn-keydoor-keys');
+        updateObstructionModes(entry.spawner, 'brick-spawn', field => id === `brick-spawn-${field}`);
       }
       if (entry.kind !== 'goal') delete entry.goalTeam;
       if (immutableBrick(entry.kind)) for (const attribute of Object.keys(entry)) if (!['edge', 'start', 'end', 'kind', 'goalTeam'].includes(attribute)) delete entry[attribute];
@@ -3832,19 +3872,23 @@ for (const field of ['color', 'pattern', 'patternColor']) {
   $(`#event-${field}`).addEventListener('input', () => touched.add(`#event-${field}`));
   $(`#brick-spawn-${field}`).addEventListener('change', event => attempt(() => saveBrick(event)));
 }
-for (const field of ['width', 'height', 'rotation', 'destructible', 'spiked', 'keydoor', 'keydoor-keys']) {
+for (const field of ['width', 'height', 'rotation', 'destructible', 'spiked', 'keydoor', 'keydoor-keys', 'score-trigger', 'score-target']) {
   $(`#event-${field}`).addEventListener('input', () => touched.add(`#event-${field}`));
   $(`#brick-spawn-${field}`).addEventListener('change', saveBrick);
 }
-for (const prefix of ['event', 'brick-spawn']) for (const field of ['destructible', 'keydoor']) {
+for (const prefix of ['event', 'brick-spawn']) for (const field of ['destructible', 'keydoor', 'score-trigger']) {
   $(`#${prefix}-${field}`).addEventListener('input', () => {
-    if ($(`#${prefix}-${field}`).checked) {
-      const other = field === 'keydoor' ? 'destructible' : 'keydoor';
-      $(`#${prefix}-${other}`).checked = false;
-      $(`#${prefix}-${other}`).indeterminate = false;
-      if (prefix === 'event') touched.add(`#event-${other}`);
+    const trigger = $(`#${prefix}-score-trigger`);
+    const active = field === 'score-trigger' ? trigger.value !== 'none' && trigger.value !== MIXED : $(`#${prefix}-${field}`).checked;
+    if (active) {
+      for (const other of ['keydoor', 'destructible']) if (other !== field) {
+        $(`#${prefix}-${other}`).checked = false;
+        $(`#${prefix}-${other}`).indeterminate = false;
+      }
+      if (field !== 'score-trigger') trigger.value = 'none';
     }
     $(`#${prefix}-keydoor-keys-label`).hidden = !$(`#${prefix}-keydoor`).checked;
+    showObstructionScoreTarget(prefix, trigger.value !== 'none' && trigger.value !== MIXED);
   });
 }
 for (const prefix of ['event', 'brick-spawn']) {
@@ -3895,12 +3939,10 @@ function applyToSelected() {
   const textureFields = ['color', 'pattern', 'patternColor'].filter(field => touched.has(`#event-${field}`) && value(`#event-${field}`) !== MIXED);
   const sizeFields = ['width', 'height'].filter(field => touched.has(`#event-${field}`));
   const rotationChanged = touched.has('#event-rotation');
-  const destructibleChanged = touched.has('#event-destructible');
-  const spikedChanged = touched.has('#event-spiked');
-  const keydoorChanged = touched.has('#event-keydoor');
-  const keydoorKeysChanged = touched.has('#event-keydoor-keys');
+  const modeChanged = field => touched.has(`#event-${field}`);
+  const obstructionModeChanged = ['destructible', 'spiked', 'keydoor', 'keydoor-keys', 'score-trigger', 'score-target'].some(modeChanged);
   const placementChanged = ['#event-location', '#event-formation', '#event-count-input', '#event-group-size', '#event-group-angle', '#event-random-count'].some(selector => touched.has(selector));
-  if (!kind && !type && !appearanceChanged && !shieldChanged && !directionChanged && !carrierChanged && !contentChanged && !keysChanged && !lifetimeChanged && !textureFields.length && !sizeFields.length && !rotationChanged && !destructibleChanged && !spikedChanged && !keydoorChanged && !keydoorKeysChanged && !placementChanged && [time, x, y].every(item => item === null)) throw new Error('Change at least one field to update the selected events.');
+  if (!kind && !type && !appearanceChanged && !shieldChanged && !directionChanged && !carrierChanged && !contentChanged && !keysChanged && !lifetimeChanged && !textureFields.length && !sizeFields.length && !rotationChanged && !obstructionModeChanged && !placementChanged && [time, x, y].every(item => item === null)) throw new Error('Change at least one field to update the selected events.');
   const events = level.events.map((event, index) => {
     if (!selectedEvents.has(index)) return event;
     const next = { ...event };
@@ -3975,7 +4017,7 @@ function applyToSelected() {
       else if (textureFields.includes(field)) next[field] = value(`#event-${field}`);
     }
     if (next.kind !== 'object' || !OBJECTS[next.type]?.obstruction) {
-      for (const field of ['width', 'height', 'rotation', 'destructible', 'spiked', 'keydoor']) delete next[field];
+      for (const field of ['width', 'height', 'rotation', 'destructible', 'spiked', 'keydoor', 'scoreTrigger']) delete next[field];
     } else {
       for (const field of sizeFields) {
         if (value(`#event-${field}`) === '') delete next[field];
@@ -3991,15 +4033,7 @@ function applyToSelected() {
         if (value('#event-rotation') === '') delete next.rotation;
         else next.rotation = obstructionRotation(value('#event-rotation'));
       }
-      if (destructibleChanged) next.destructible = $('#event-destructible').checked;
-      if (spikedChanged) next.spiked = $('#event-spiked').checked;
-      if (keydoorChanged) {
-        next.keydoor = $('#event-keydoor').checked;
-        if (next.keydoor) next.keysRequired = next.keysRequired ?? Number(value('#event-keydoor-keys') || 1);
-        else delete next.keysRequired;
-      }
-      if (destructibleChanged && next.destructible) { next.keydoor = false; delete next.keysRequired; }
-      if (next.keydoor && keydoorKeysChanged) next.keysRequired = Number(value('#event-keydoor-keys'));
+      updateObstructionModes(next, 'event', modeChanged);
       if (type && OBJECTS[next.type].obstruction === 'circle') {
         const size = next.width ?? next.height;
         if (size !== undefined) next.width = next.height = size;

@@ -203,6 +203,21 @@ for (const options of [{}, { portrait: true, scale: .3 }]) {
   });
 }
 
+test('scoring a soccer goal opens only the soccer Trigger Obstruction', () => {
+  const game = arena(), target = edgeBrick(game, 'top');
+  target.kind = 'goal';
+  const door = type => game.createObstruction({ x: 100, y: 300 },
+    { type: 'obstruction-circle', scoreTrigger: { type, amount: 1 } });
+  const food = door('food'), soccer = door('soccer');
+  game.obstructions.push(food, soccer);
+  const item = ball(game, target.x + target.w / 2, target.y + target.h + 100);
+  item.vy = -400;
+  roll(game, .4);
+  assert.equal(game.goals, 1);
+  assert.deepEqual(game.obstructions, [food]);
+  assert.equal(game.obstructionDestructions[0].opening, true);
+});
+
 test('goal posts reflect wide shots and merged goal mouths have no invisible seam', () => {
   const game = arena(), target = edgeBrick(game, 'top'); target.kind = 'goal';
   const item = ball(game, target.x + 4, target.y + target.h + 100); item.vy = -400;

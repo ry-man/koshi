@@ -311,6 +311,8 @@
               <label><input id="brick-spawn-destructible" type="checkbox"> Destructible by fireball turrets</label>
               <label><input id="brick-spawn-keydoor" type="checkbox"> Keydoor</label>
               <label id="brick-spawn-keydoor-keys-label" hidden>Keys needed<input id="brick-spawn-keydoor-keys" type="number" min="1" max="100000" step="1" value="1"></label>
+              <label>Trigger Obstruction<select id="brick-spawn-score-trigger"><option value="none">None</option><option value="food">Food points</option><option value="enemy">Enemy points</option><option value="soccer">Soccer goals</option></select></label>
+              <label id="brick-spawn-score-target-label" hidden>Point target<input id="brick-spawn-score-target" type="number" min="1" max="100000" step="1" value="1" disabled></label>
               <label><input id="brick-spawn-spiked" type="checkbox"> Spiked (damages Koshi on contact)</label>
               <label>Base color<input id="brick-spawn-color" type="color" value="#718596"></label>
               <label>Pattern<select id="brick-spawn-pattern"><option value="solid">Solid</option><option value="polka-dots">Polka dots</option><option value="stripes">Stripes</option><option value="checkered">Checkered</option></select></label>
@@ -341,6 +343,8 @@
               <label class="inline-label"><input id="event-destructible" type="checkbox"> Destructible by fireball turrets</label>
               <label class="inline-label"><input id="event-keydoor" type="checkbox"> Keydoor</label>
               <label id="event-keydoor-keys-label" hidden>Keys needed<input id="event-keydoor-keys" type="number" min="1" max="100000" step="1" value="1"></label>
+              <label>Trigger Obstruction<select id="event-score-trigger"><option value="none">None</option><option value="food">Food points</option><option value="enemy">Enemy points</option><option value="soccer">Soccer goals</option></select></label>
+              <label id="event-score-target-label" hidden>Point target<input id="event-score-target" type="number" min="1" max="100000" step="1" value="1" disabled></label>
               <label class="inline-label"><input id="event-spiked" type="checkbox"> Spiked (damages Koshi on contact)</label>
               <label>Base color<input id="event-color" type="color" value="#718596"></label>
               <label>Pattern<select id="event-pattern"><option value="solid">Solid</option><option value="polka-dots">Polka dots</option><option value="stripes">Stripes</option><option value="checkered">Checkered</option></select></label>
