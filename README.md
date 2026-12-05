@@ -1776,14 +1776,17 @@ arena plus Koshi's weapon). Pausing freezes all battle timers.
    board viewport to the game camera at that time, including during playback.
    Uncheck it to scroll the board independently of the time dial. It is disabled
    for non-autoscrolling levels.
-   Disable **Show all spawn locations** to see which
-   objects have appeared and when food expires. **Play** advances from the current
+   The blue **Minimum spawn time** handle filters out events that spawn before
+   that time, even when **Show all spawn locations** is enabled. It cannot move
+   past the preview-time handle. Disable **Show all spawn locations** to see only
+   events that have appeared and have not yet expired. **Play** advances from the current
    preview time to the preview limit; **Pause** stops it at the current position.
    The speed dial runs from **0.25x** (quarter speed) to **4x** (quadruple speed),
    with **1x** matching real time. Speed changes take effect during playback.
    **Discretization** defaults to **1s**. Choose **None** for continuous slider movement, or
    **0.5s**, **1s**, **5s**, **10s**, or **30s** to round manual slider movement to
-   the nearest multiple of that interval within twice the estimated total time. Arrow keys
+   the nearest multiple of that interval within twice the estimated total time. Both handles
+   use this setting. Arrow keys
    move one interval at a time. Playback remains continuous and can still reach
    the exact preview end when that limit is not a multiple of the interval.
    Scrubbing, interacting with the board or event inspector, switching/importing
@@ -1800,8 +1803,8 @@ arena plus Koshi's weapon). Pausing freezes all battle timers.
    scheduled at or before the current preview time, including during playback.
    Selected timeline events and their board markers pulse from white to dark
    gray (or stay white when reduced motion is enabled). Selecting an event in
-   the timeline does not scroll to the board. Selected events remain visible
-   when **Show all spawn locations** is off. **Dynamic View** resumes following
+   the timeline does not scroll to the board. Selected events obey the preview
+   filters. **Dynamic View** resumes following
    the game camera when you scrub or play the preview.
    **Timeline view** defaults to **Time Plot**, plotting events along a
    horizontally scrollable time axis. Choose **Detailed** for the original cards.

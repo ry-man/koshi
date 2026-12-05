@@ -169,6 +169,7 @@ function selectEditorLevel() {
     selectedTrackId = ''; populateTrackForm();
     selectedTerrainId = ''; terrainDrawing = false; terrainDrawNodes = [];
     $('#timeline').value = 0;
+    $('#timeline-min').value = 0;
   }
   gesture = null; $('#selection-box').hidden = true;
   populateSettings(); populateCutscene(); populateLevelInfo(); populateEventForm(); updatePlaytest(); render();
@@ -208,6 +209,7 @@ function copyOfficialLevel() {
   committed = '';
   $('#editor-level').value = 'custom';
   $('#timeline').value = 0;
+  $('#timeline-min').value = 0;
   $('#level-json').value = '';
   syncAccess();
   replaceLevel(candidate);
@@ -641,12 +643,13 @@ function choosePlaytestSpawn(time) {
   pausePreview();
   const viewport = $('#editor-board-scroll');
   playtestSpawnView = { time: Number($('#timeline').value), dynamic: $('#dynamic-view').checked,
-    max: $('#timeline').max,
+    max: $('#timeline').max, minTime: $('#timeline-min').value,
     showAll: $('#show-all').checked, selectedEvents, parent: viewport.parentNode, next: viewport.nextSibling,
     scrollLeft: viewport.scrollLeft, scrollTop: viewport.scrollTop };
   selectedEvents = new Set();
   $('#dynamic-view').checked = true;
   $('#show-all').checked = false;
+  $('#timeline-min').value = 0;
   $('#playtest-spawn-error').textContent = '';
   $('#timeline').max = Math.max(time, Number($('#timeline').max));
   $('#playtest-spawn-board').append(viewport);
@@ -663,6 +666,7 @@ function restorePlaytestSpawnView() {
   $('#dynamic-view').checked = saved.dynamic;
   $('#show-all').checked = saved.showAll;
   $('#timeline').max = saved.max;
+  $('#timeline-min').value = saved.minTime;
   renderPreviewTime(saved.time);
   viewport.scrollLeft = saved.scrollLeft; viewport.scrollTop = saved.scrollTop;
 }
@@ -2104,7 +2108,12 @@ function renderPreviewTime(time = Number($('#timeline').value), followTime = fal
   const duration = Number($('#timeline').max);
   time = Math.max(0, Math.min(duration, time));
   $('#timeline').value = time;
+  const minTime = Math.max(0, Math.min(time, Number($('#timeline-min').value)));
+  $('#timeline-min').max = duration;
+  $('#timeline-min').value = minTime;
+  $('#timeline-min').setAttribute('aria-valuemax', String(time));
   $('#time-label').textContent = `${time.toFixed(1)}s`;
+  $('#min-time-label').textContent = `${minTime.toFixed(1)}s`;
   if (followTime) $('#event-time').value = time;
   $('#preview-speed-label').textContent = `${$('#preview-speed').value}x`;
   const timelineViewport = $('#event-timeline-viewport');
@@ -2123,9 +2132,9 @@ function renderPreviewTime(time = Number($('#timeline').value), followTime = fal
   outline.style.cssText = `left:${camera.x / previewGame.width * 100}%;top:${camera.y / previewGame.height * 100}%;width:${camera.width / previewGame.width * 100}%;height:${camera.height / previewGame.height * 100}%`;
   updateCameraView(camera, followCamera);
   for (const marker of $('#markers').querySelectorAll('.marker[data-index]')) {
-    marker.hidden = connectingSpawn === null && !selectedEvents.has(Number(marker.dataset.index)) && !$('#show-all').checked
-      && (Number(marker.dataset.previewStart) > time
-        || (marker.dataset.previewEnd !== undefined && Number(marker.dataset.previewEnd) <= time));
+    const start = Number(marker.dataset.previewStart);
+    marker.hidden = connectingSpawn === null && (start < minTime || (!$('#show-all').checked
+      && (start > time || (marker.dataset.previewEnd !== undefined && Number(marker.dataset.previewEnd) <= time))));
     const event = level.events[Number(marker.dataset.index)];
     if (event.track) {
       const point = previewGame.trackEventPoint(event.spawnPercent === undefined ? event
@@ -4884,6 +4893,11 @@ $('#timeline').addEventListener('input', () => {
   pausePreview();
   renderPreviewTime(discretePreviewTime(Number($('#timeline').value)), true);
 });
+$('#timeline-min').addEventListener('input', () => {
+  pausePreview();
+  $('#timeline-min').value = Math.min(Number($('#timeline').value), discretePreviewTime(Number($('#timeline-min').value)));
+  renderPreviewTime();
+});
 function discretePreviewTime(time) {
   const step = Number($('#timeline-discretization').value);
   if (!step) return time;
@@ -4900,6 +4914,19 @@ $('#timeline').addEventListener('keydown', event => {
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? Number($('#timeline').max)
     : ((direction > 0 ? Math.floor(time / step) : Math.ceil(time / step)) + direction) * step;
   renderPreviewTime(discretePreviewTime(next), true);
+});
+$('#timeline-min').addEventListener('keydown', event => {
+  const step = Number($('#timeline-discretization').value);
+  if (!step) return;
+  const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -10, PageUp: 10 }[event.key];
+  if (!direction && !['Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  pausePreview();
+  const time = Number($('#timeline-min').value);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? Number($('#timeline').value)
+    : ((direction > 0 ? Math.floor(time / step) : Math.ceil(time / step)) + direction) * step;
+  $('#timeline-min').value = Math.min(Number($('#timeline').value), discretePreviewTime(next));
+  renderPreviewTime();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pausePreview(); });
 window.addEventListener('pagehide', pausePreview);

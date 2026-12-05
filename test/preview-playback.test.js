@@ -19,6 +19,7 @@ function fixture({ duration = 20, time = 2, speed = 1 } = {}) {
     return nodes.get(selector);
   };
   $('#timeline').value = time;
+  $('#timeline-min').value = 0;
   $('#preview-speed').value = speed;
   $('#timeline-discretization').value = '0';
   $('#event-time').value = 7;
@@ -115,7 +116,7 @@ test('selection rerenders preserve the view while explicit preview movement resu
   assert.equal(viewport.scrollLeft, 333);
   assert.equal(viewport.scrollTop, 240);
   assert.equal(f.$('#timeline').value, 12);
-  assert.equal(f.markers[0].hidden, false, 'selected time-zero event remains visible after its lifetime');
+  assert.equal(f.markers[0].hidden, true, 'selected events obey the preview time');
   f.context.renderPreviewTime(13, true);
   assert.equal(viewport.scrollLeft, 131);
   assert.equal(viewport.scrollTop, 1);
@@ -231,6 +232,42 @@ test('time-only rendering updates exact spawn and expiration boundaries and came
   f.context.connectingSpawn = 'spawn';
   f.context.renderPreviewTime(0);
   assert.ok(f.markers.every(marker => !marker.hidden));
+});
+
+test('minimum spawn time filters inclusive boundaries independently of show-all and selection', () => {
+  const f = fixture({ time: 3.05 });
+  f.context.selectedEvents.add(0);
+  f.$('#timeline-min').value = 3;
+  f.$('#timeline-min').listeners.input();
+  assert.deepEqual(f.markers.map(marker => marker.hidden), [true, false, false]);
+  assert.equal(f.$('#min-time-label').textContent, '3.0s');
+  f.$('#show-all').checked = true;
+  f.context.renderPreviewTime(3);
+  assert.deepEqual(f.markers.map(marker => marker.hidden), [true, false, false]);
+  f.$('#show-all').checked = false;
+  f.context.renderPreviewTime(3);
+  assert.deepEqual(f.markers.map(marker => marker.hidden), [true, false, true]);
+  f.context.renderPreviewTime(2.5);
+  assert.equal(f.$('#timeline-min').value, 2.5);
+  assert.equal(f.$('#timeline-min').attributes['aria-valuemax'], '2.5');
+  f.$('#timeline-min').value = 10;
+  f.$('#timeline-min').listeners.input();
+  assert.equal(f.$('#timeline-min').value, 2.5);
+});
+
+test('minimum spawn handle snaps and supports keyboard control without changing event time', () => {
+  const f = fixture({ duration: 20, time: 7.3 });
+  f.$('#timeline-discretization').value = '1';
+  f.$('#timeline-min').value = 3.6;
+  f.play();
+  f.$('#timeline-min').listeners.input();
+  assert.equal(f.$('#timeline-min').value, 4);
+  assert.equal(f.frames.size, 0);
+  assert.equal(f.$('#event-time').value, 7);
+  const key = key => f.$('#timeline-min').listeners.keydown({ key, preventDefault() {} });
+  key('ArrowRight'); assert.equal(f.$('#timeline-min').value, 5);
+  key('End'); assert.equal(f.$('#timeline-min').value, 7);
+  key('Home'); assert.equal(f.$('#timeline-min').value, 0);
 });
 
 test('event timeline outlines follow exact preview time while scrubbing and playing', () => {

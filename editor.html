@@ -179,6 +179,7 @@
           <div class="timeline-controls">
             <div class="preview-playback-controls">
               <label for="timeline">Preview time <output id="time-label" aria-live="off">0.0s</output></label>
+              <label for="timeline-min">Minimum spawn time <output id="min-time-label" aria-live="off">0.0s</output></label>
               <button id="preview-play" type="button" aria-pressed="false">Play</button>
               <label for="preview-speed">Speed <output id="preview-speed-label">1x</output>
                 <input id="preview-speed" type="range" min="0.25" max="4" step="0.25" value="1">
@@ -194,7 +195,10 @@
                 </select>
               </label>
             </div>
-            <input id="timeline" type="range" min="0" max="120" step="any" value="0">
+            <div class="preview-time-range">
+              <input id="timeline" type="range" min="0" max="120" step="any" value="0">
+              <input id="timeline-min" type="range" min="0" max="120" step="any" value="0">
+            </div>
             <label class="inline-label"><input id="show-all" type="checkbox" checked> Show all spawn locations</label>
             <label class="inline-label"><input id="show-random" type="checkbox" checked> Show randomly positioned spawns</label>
           </div>
