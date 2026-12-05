@@ -8641,10 +8641,14 @@ class Game {
   updateTrashBin(enemy, seconds, bounds, navigation) {
     const transitionDuration = .6;
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const hasNonSlimeSurface = brick => CONTACT_SURFACES.some(surface => surface !== 'slimed' && brick[surface]);
     const eligible = brick => brick && brick.absorbedBy === null && !brick.slimed
-      && !['cinder', 'goal'].includes(brick.kind) && this.brickVisible(brick);
-    if (!['roam', 'escape', 'recover'].includes(enemy.binState) && !eligible(this.bricks[enemy.binTarget])) {
-      this.initializeTrashBin(enemy);
+      && !['cinder', 'goal'].includes(brick.kind) && !hasNonSlimeSurface(brick) && this.brickVisible(brick);
+    if (!['roam', 'escape', 'recover'].includes(enemy.binState)) {
+      const target = this.bricks[enemy.binTarget];
+      if (!eligible(target) || this.bricks.some(member => member.absorbedBy === target.id && hasNonSlimeSurface(member))) {
+        this.initializeTrashBin(enemy);
+      }
     }
     enemy.binRouteRetry = Math.max(0, enemy.binRouteRetry - seconds);
     enemy.binTrafficWait = 0;
@@ -8693,7 +8697,11 @@ class Game {
         const brick = this.bricks[id];
         return brick.absorbedBy ?? brick.id;
       }));
-      const candidates = this.bricks.filter(brick => eligible(brick) && !claimed.has(brick.id));
+      const protectedGroups = new Set();
+      for (const member of this.bricks) {
+        if (member.absorbedBy !== null && hasNonSlimeSurface(member)) protectedGroups.add(member.absorbedBy);
+      }
+      const candidates = this.bricks.filter(brick => eligible(brick) && !claimed.has(brick.id) && !protectedGroups.has(brick.id));
       if (!candidates.length) { enemy.binWait = 3 + this.random() * 2; return; }
       const ready = candidates.filter(brick => !(enemy.binBlockedUntil.get(brick.id) > enemy.age));
       if (!ready.length) { enemy.binWait = .5; return; }

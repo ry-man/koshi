@@ -2678,8 +2678,9 @@ Restart clears all tides. Existing campaign levels are unchanged.
 
 Robo Trash Bin (`robo-trash-bin`) is available in custom levels and enemy
 spawners. It rocks while floating, waits a random 3–5 seconds, then travels to
-a randomly selected non-slime brick other than Cinder or Goal. Each bin claims
-its own target and turns feet-first only when within roughly one brick length.
+a randomly selected plain-surface steering brick. A merged group is skipped if
+any member has a non-slime surface. Each bin claims its own target and turns
+feet-first only when within roughly one brick length.
 Travel uses a clear straight route when possible, otherwise cached A* waypoints
 around obstructions (including rotated and concave shapes), bumpers and Barrier
 fences, with clearance for the bin's body. Navigation grids are shared between
@@ -2698,8 +2699,9 @@ even when pushed by obstructions or other enemies.
 It opens its lid and tips sideways before pouring, then rights itself and closes
 the lid.
 After a three-second pour, the brick and its merged group gain red, green, or
-blue slime with equal probability, replacing any other contact surface. Sleep pauses it;
-fear interrupts its current pour. On scrolling boards it targets visible bricks
+blue slime with equal probability. A bin abandons its target if it gains a
+non-slime surface before the pour finishes. Sleep pauses it; fear interrupts
+its current pour. On scrolling boards it targets visible bricks
 and abandons a target that scrolls away. On defeat it tips over, spills rubbish,
 and explodes.
 

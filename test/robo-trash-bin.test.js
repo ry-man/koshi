@@ -52,12 +52,28 @@ test('waits 3–5 seconds, selects eligible bricks and uses all three color inte
   }
 });
 
-test('pour takes three seconds at the target, replaces surfaces on the whole group, and fades in', () => {
+test('trash bins skip every non-slime surface, including surfaces on merged members', () => {
+  const game = arena(() => 0), enemy = bin(game);
+  const surfaces = [
+    { springs: true }, { spikes: true }, { conveyor: true }, { portal: 'red' },
+    { spawner: { kind: 'weapon', type: 'wood' } }, { boost: true }, { barrier: true },
+    { turret: 'laser' }, { hazard: { type: 'laser' } },
+  ];
+  const [owner, member, ...bricks] = game.bricks;
+  member.absorbedBy = owner.id;
+  member.spikes = true;
+  for (const [i, surface] of surfaces.entries()) Object.assign(bricks[i], surface);
+  const plain = bricks[surfaces.length];
+  for (const brick of bricks.slice(surfaces.length + 1)) brick.slimed = true;
+  enemy.binWait = 0;
+  game.updateTrashBin(enemy, .01, game.bounds());
+  assert.equal(enemy.binTarget, plain.id);
+});
+
+test('pour takes three seconds, coats the whole plain group, and fades in', () => {
   const game = arena(), enemy = bin(game), brick = game.bricks[0], member = game.bricks[1];
   member.absorbedBy = brick.id;
-  brick.springs = true; member.springs = true;
-  brick.barrier = true;
-  game.barriers.push({ id: brick.id });
+  brick.power = true;
   enemy.binState = 'travel';
   enemy.binTarget = brick.id;
   enemy.binColor = 'blue';
@@ -79,11 +95,9 @@ test('pour takes three seconds at the target, replaces surfaces on the whole gro
   for (const part of [brick, member]) {
     assert.equal(part.slimed, true);
     assert.equal(part.slimeColor, 'blue');
-    assert.equal(part.springs, false);
-    assert.equal(part.barrier, false);
     assert.equal(part.slimeAppliedAt, 10);
   }
-  assert.equal(game.barriers.length, 0);
+  assert.equal(brick.power, true);
   assert.equal(game.brickRevision, 1);
   assert.equal(enemy.binState, 'recover');
   assert.ok(Math.abs(enemy.binTilt - 1) < 1e-9);
@@ -692,22 +706,30 @@ test('invalidated targets cancel pours and no eligible bricks are handled', () =
   assert.equal(enemy.binState, 'roam');
 });
 
-test('converting a portal removes its partner and an occupied turret is exited', () => {
-  for (const surface of ['portal', 'turret']) {
-    const game = arena(), enemy = bin(game), brick = game.bricks[0], partner = game.bricks[1];
+test('a pour is canceled if a non-slime surface appears on the target or a merged member', () => {
+  for (const surface of ['portal', 'turret', 'spawner']) {
+    const game = arena(() => 0), enemy = bin(game), [brick, partner] = game.bricks;
+    enemy.binWait = 0;
+    game.updateTrashBin(enemy, .01, game.bounds());
+    assert.equal(enemy.binTarget, brick.id);
+    Object.assign(enemy, { binState: 'pour', x: enemy.binDestination.x, y: enemy.binDestination.y, binPourTime: 2.9 });
     if (surface === 'portal') { brick.portal = 'red'; partner.portal = 'red'; }
-    else {
+    else if (surface === 'turret') {
       brick.turret = 'laser';
       game.touchTurret(brick);
       assert.equal(game.activeTurret.brickId, brick.id);
+    } else {
+      partner.absorbedBy = brick.id;
+      partner.spawner = { kind: 'weapon', type: 'wood' };
     }
-    Object.assign(enemy, { binState: 'pour', binTarget: brick.id, binColor: 'green',
-      binDestination: { x: enemy.x, y: enemy.y }, binPourTime: 0 });
-    game.updateTrashBin(enemy, 3, game.bounds());
-    assert.equal(brick.slimed, true);
-    assert.equal(brick[surface], null);
-    if (surface === 'portal') assert.equal(partner.portal, null);
-    else assert.equal(game.activeTurret, null);
+    game.updateTrashBin(enemy, .2, game.bounds());
+    assert.equal(enemy.binState, 'roam', surface);
+    assert.equal(game.trashBinClaims.has(brick.id), false, surface);
+    assert.ok(!brick.slimed, surface);
+    assert.ok(!partner.slimed, surface);
+    if (surface === 'portal') assert.deepEqual([brick.portal, partner.portal], ['red', 'red']);
+    if (surface === 'turret') assert.equal(game.activeTurret.brickId, brick.id);
+    if (surface === 'spawner') assert.deepEqual(partner.spawner, { kind: 'weapon', type: 'wood' });
   }
 });
 

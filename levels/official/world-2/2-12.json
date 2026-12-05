@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "id": "My level",
+  "duration": 60,
+  "goal": 20,
+  "heartCost": 15,
+  "brickSet": 1,
+  "events": [
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-rectangle",
+      "x": 0.9473619556538296,
+      "y": 0.8506284061839617,
+      "color": "#fde68a",
+      "patternColor": "#dbe6ed",
+      "pattern": "solid",
+      "width": 113.77777777777777,
+      "height": 28.444444444444443
+    },
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-rectangle",
+      "x": 0.9031386278484123,
+      "y": 0.962740518296074,
+      "color": "#422006",
+      "patternColor": "#b45309",
+      "pattern": "stripes",
+      "width": 42.666666666666664,
+      "height": 71.11111111111111,
+      "destructible": false,
+      "keydoor": true,
+      "keysRequired": 1
+    },
+    {
+      "time": 0,
+      "kind": "item",
+      "type": "surf-board-blue",
+      "x": 0.9827406178981635,
+      "y": 0.9787565343120899
+    },
+    {
+      "time": 0,
+      "kind": "weapon",
+      "type": "hammer-gold",
+      "x": 0.5,
+      "y": 0.3060838616394172
+    },
+    {
+      "time": 30,
+      "kind": "item",
+      "type": "battery",
+      "x": 0.9827406178981635,
+      "y": 0.017795573351128906
+    },
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-circle",
+      "x": 0.11596339291198329,
+      "y": 0.8506284061839617,
+      "color": "#fde68a",
+      "patternColor": "#dbe6ed",
+      "pattern": "solid",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "time": 0,
+      "kind": "object",
+      "type": "obstruction-circle",
+      "x": 0.25747804188931883,
+      "y": 0.5943721499277055,
+      "color": "#fde68a",
+      "patternColor": "#dbe6ed",
+      "pattern": "solid",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "time": 2,
+      "kind": "enemy",
+      "type": "robo-trash-bin",
+      "x": 0.21697070204532898,
+      "y": 0.27405182960738517,
+      "shield": null
+    },
+    {
+      "time": 2,
+      "kind": "enemy",
+      "type": "robo-trash-bin",
+      "x": 0.7830292979546711,
+      "y": 0.27405182960738517,
+      "shield": null
+    },
+    {
+      "time": 7,
+      "kind": "enemy",
+      "type": "robo-crab",
+      "x": 0.3850193477059149,
+      "y": 0.08185963741519298,
+      "shield": null,
+      "crabDirection": "vertical"
+    },
+    {
+      "time": 7,
+      "kind": "enemy",
+      "type": "robo-crab",
+      "x": 0.6149806522940852,
+      "y": 0.08185963741519298,
+      "shield": null,
+      "crabDirection": "vertical"
+    },
+    {
+      "time": 15,
+      "kind": "enemy",
+      "type": "ram",
+      "x": 0.823536637798661,
+      "y": 0.9787565343120899,
+      "shield": null
+    },
+    {
+      "time": 15,
+      "kind": "enemy",
+      "type": "ram",
+      "x": 0.9473619556538296,
+      "y": 0.7225002780558336,
+      "shield": null
+    }
+  ],
+  "koshiStart": {
+    "x": 0.5,
+    "y": 0.8826604382159938
+  },
+  "terrains": [
+    {
+      "id": "terrain-1",
+      "type": "water",
+      "nodes": [
+        {
+          "x": 0.31054603525581964,
+          "y": 0.17795573351128907
+        },
+        {
+          "x": 0.6997113199434924,
+          "y": 0.17795573351128907
+        },
+        {
+          "x": 0.6997113199434924,
+          "y": 0.33811589367144923
+        },
+        {
+          "x": 0.5051286775996561,
+          "y": 0.4342119897675453
+        },
+        {
+          "x": 0.31054603525581964,
+          "y": 0.33811589367144923
+        }
+      ]
+    }
+  ],
+  "bossLevel": false,
+  "killGoal": 0,
+  "survive": false,
+  "brickTypes": [
+    {
+      "edge": "top",
+      "start": 0.2,
+      "end": 0.4,
+      "kind": "normal",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "right",
+      "start": 0.5,
+      "end": 0.625,
+      "kind": "normal",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": null
+    },
+    {
+      "edge": "bottom",
+      "start": 0.4,
+      "end": 0.6,
+      "kind": "normal",
+      "crumbler": null,
+      "warped": null,
+      "slimeColor": "green",
+      "conveyorDirection": "clockwise",
+      "slimed": false,
+      "springs": false,
+      "spikes": false,
+      "conveyor": false,
+      "power": false,
+      "portal": null,
+      "turret": null,
+      "hazard": null,
+      "toggle": null,
+      "boost": false,
+      "spawner": {
+        "kind": "item",
+        "type": "key",
+        "initiallyActive": false,
+        "x": 0.5,
+        "y": 0.04982760538316094
+      }
+    }
+  ]
+}
